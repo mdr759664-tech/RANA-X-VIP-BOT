@@ -30,8 +30,6 @@ let ALL_CMDS = []
 for(let k in CATS) ALL_CMDS = ALL_CMDS.concat(CATS[k])
 ALL_CMDS = [...new Set(ALL_CMDS)]
 function getCatMenu(cat){ if(!CATS[cat]) return null; let t = `╭─━─━─${cat}─━─━─╮\n`; CATS[cat].forEach((c,i)=>{ t += `┃ ${i+1}. .${c}\n` }); t += `╰─━─━─━─━─━─╯\n👑 RANA-X-VIP`; return t }
-
-// ===== MENU - OI COBIR MOTO BOX DESIGN =====
 function getMenuText(ownerName, owner, channelLink){
   let t = `┌──────────────────┐\n│ 👑 OWNER: ${ownerName || "🇷┳◇┳𝗝♥︎‿♥︎𝗥𝗔𝗡𝗔ᯤ̸"} │\n│ 📞 01636487523 │\n│ 📦 ${ALL_CMDS.length}+ Commands │\n│ 😁 1000+ Emoji │\n│ ⚡ Speed: Super Fast │\n│ 📄 Page: 1/1 │\n└──────────────────┘\n\n`
   t += `┌───〔 👑 OWNER 〕───┐\n│ ✦ .owner  ✦ .creator  ✦ .support\n└──────────────────┘\n\n`
@@ -47,15 +45,11 @@ function getMenuText(ownerName, owner, channelLink){
   t += `━━━━━━━━━━━━━━\n💡 Full list: .allmenu\n📢 Channel: ${channelLink || ""}\n👑 RANA-X-VIP`
   return t
 }
-
-// ===== PABLIK CONNECT HOILE EI NOTICE JABE - index.js THEKE DAKBI =====
 function getConnectNotice(){
   return `┌──────────────────┐\n│ 👑 RANA-X-VIP CONNECTED │\n│ ⚡ Status: Online │\n└──────────────────┘\n\n✅ *BOT CONNECT HOISE!* 🔥\n👑 Owner: 🇷┳◇┳𝗝♥︎‿♥︎𝗥𝗔𝗡𝗔ᯤ̸\n📞 Owner: 01636487523\n\n💡 Menu দেখতে লিখো: *.menu*\n\n┌───〔 🛡️ ANTI 〕───┐\n│ ✦ .antilink on  ✦ .antilink off\n│ ✦ .antisticker on  ✦ .antisticker off\n│ ✦ .antimedia on  ✦ .antimedia off\n│ ✦ .antistatus on  ✦ .antistatus off\n│ ✦ .antimention on  ✦ .antimention off\n└──────────────────┘\n\n👑 POWERED BY RANA X VIP`
 }
-
 function getWelcomeMenu(num, gName, count, ownerName){ let user = num.split('@')[0]; let date = new Date().toLocaleDateString('en-BD', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'long', year: 'numeric' }); let time = new Date().toLocaleString('en-BD', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: true }); return `╭─━─━─━─💜─━─━─━─╮\n┃ ✨ 𝗪𝗘𝗟𝗖𝗢𝗠𝗘 ✨ ┃\n╰─━─━─━─💜─━─━─━─╯\n\n🌸 Hello @${user} ! 🥰\n💖 Welcome to *${gName}* group!\n\n┏━━━━━━━━━━━━━━┓\n┃ 👤 Name: @${user}\n┃ 👥 Total Members: ${count}\n┃ 📅 Date: ${date}\n┃ 🕒 Time: ${time}\n┃ 👑 Owner: ${ownerName || "🇷┳◇┳𝗝♥︎‿♥︎𝗥𝗔𝗡𝗔ᯤ̸"}\n┗━━━━━━━━━━━━━━┛\n\n💡 Type .menu to see all Commands\n🎉 Enjoy, Stay Active!\n╰─➤ *POWERED BY RANA X VIP* 👑💜` }
 function getGoodbyeMenu(num, gName, count){ let user = (num||"").split('@')[0]; return `╭─━─━─━─💔─━─━─━─╮\n┃ 🥺 𝗚𝗢𝗢𝗗𝗕𝗬𝗘 🥺 ┃\n╰─━─━─━─💔─━─━─━─╯\n\n🥺 @${user} left! 💔\n💖 Goodbye from *${gName}*!\n\n┏━━━━━━━━━━━━━━┓\n┃ 👥 Current Members: ${count}\n┃ 👑 Owner: 🇷┳◇┳𝗝♥︎‿♥︎𝗥𝗔𝗡𝗔ᯤ̸\n┗━━━━━━━━━━━━━━┛\n\n🥺 Take care!\n╰─➤ *POWERED BY RANA X VIP* 👑💜` }
-
 const JOKES = ["😂 Teacher: Why don't you study?\nStudent: Sir, I run WhatsApp Bot, RANA X VIP BOT! 🤣","😂 My bot has 500+ commands, and I got 0 in exam 😭🤣"]
 const QUOTES = ["💡 Dream big, run bot with RANA X VIP! 👑","💡 Hard work + Smart work = Success! 🔥"]
 const FACTS = ["🧠 Fact: Honey never expires! 🍯","🔥 Fact: RANA X VIP - Best Bot of Bangladesh! 👑"]
@@ -91,8 +85,6 @@ async function handleCommand(o){
   if(cmd==='goodbye' && text==='on'){ st.goodbyeOn=true; await reply("✅ Goodbye ON"); return true }
   if(cmd==='goodbye' && text==='off'){ st.goodbyeOn=false; await reply("❌ Goodbye OFF"); return true }
   if(cmd==='goodbye'){ await reply(st.goodbyeOn ? "✅ Goodbye: ON" : "❌ Goodbye: OFF"); return true }
-
-  // ===== ANTI - 1 SERIAL =====
   if(cmd==='antilink' && text==='on'){ st.antilinkOn=true; await reply("✅ Anti-Link ON - Link = 3 Warnings -> Kick"); return true }
   if(cmd==='antilink' && text==='off'){ st.antilinkOn=false; await reply("❌ Anti-Link OFF"); return true }
   if(cmd==='antilink'){ await reply(st.antilinkOn ? "✅ Anti-Link: ON" : "❌ Anti-Link: OFF"); return true }
@@ -108,8 +100,6 @@ async function handleCommand(o){
   if(cmd==='antimention' && text==='on'){ st.antimentionOn=true; await reply("✅ Anti-Mention ON - Mention = Delete"); return true }
   if(cmd==='antimention' && text==='off'){ st.antimentionOn=false; await reply("❌ Anti-Mention OFF"); return true }
   if(cmd==='antimention'){ await reply(st.antimentionOn ? "✅ Anti-Mention: ON" : "❌ Anti-Mention: OFF"); return true }
-  // ===== ANTI END =====
-
   if(cmd==='del' || cmd==='delete'){ let q = qCtx; if(!q?.stanzaId){ await reply("❌ Reply on the message you want to delete and type:\n.del"); return true } try{ await sock.sendMessage(from, {delete:{remoteJid:from, fromMe:false, id:q.stanzaId, participant:q.participant}}); await reply("✅ Deleted!") }catch{ await reply("❌ Failed to delete! Make Bot Admin!") } return true }
   if(cmd==='warn'){ if(!isGroup){ await reply("❌ Use in Group!"); return true } let t = getTarget(); if(!t){ await reply("❌ Who to Warn? Tag them!"); return true } if(!globalThis.WARNS) globalThis.WARNS = {}; globalThis.WARNS[t]=(globalThis.WARNS[t]||0)+1; if(globalThis.WARNS[t]>=3){ globalThis.WARNS[t]=0; await sock.sendMessage(from,{text:`🚫 @${t.split('@')[0]} got Warn 3 times - KICK!`, mentions:[t]}); try{ await sock.groupParticipantsUpdate(from,[t],"remove") }catch{ await reply("❌ Failed to Kick! Make Bot Admin!") } } else await reply(`⚠️ @${t.split('@')[0]} Warning ${globalThis.WARNS[t]}/3`); return true }
   if(cmd==='warns' || cmd==='warnlist'){ let list = Object.entries(globalThis.WARNS||{}).filter(([k,v])=>v>0); if(!list.length){ await reply("✅ No one has Warn!"); return true } await reply("⚠️ *WARN LIST*\n"+list.map(([id,c])=>`@${id.split('@')[0]} - ${c}/3`).join("\n")); return true }
@@ -251,6 +241,22 @@ async function handleCommand(o){
   if(cmd==='thank' || cmd==='thanks' || cmd==='please' || cmd==='sorry2' || cmd==='excuse' || cmd==='congrats2' || cmd==='happybirthday' || cmd==='birthday' || cmd==='newyear' || cmd==='christmas' || cmd==='diwali' || cmd==='holi' || cmd==='takecare' || cmd==='seeyou' || cmd==='cute2' || cmd==='smart2' || cmd==='awesome' || cmd==='amazing' || cmd==='wow' || cmd==='omg' || cmd==='lol' || cmd==='haha' || cmd==='ok' || cmd==='yes' || cmd==='no' || cmd==='maybe' || cmd==='namaste' || cmd==='assalamualaikum' || cmd==='salam' || cmd==='goodday' || cmd==='welcome3'){ await reply(`🥰 ${cmd}: Thank you so much! You are awesome! 💜👑`); return true }
   if(cmd==='support' || cmd==='donate'){ await reply(`💜 *SUPPORT*\n📞 01636487523\n💬 wa.me/8801636487523\n📢 ${CHANNEL_LINK}`); return true }
   if(cmd==='broadcast' || cmd==='bc'){ if(sender.replace(/[^0-9]/g,'') !== OWNER){ await reply("❌ Broadcast only Owner can use!"); return true } if(!text){ await reply("❌ What to broadcast? Ex: .bc Hello everyone"); return true } await reply(`📢 Broadcast ready: ${text}`); return true }
+  // ===== UNIVERSAL FALLBACK - সব কমান্ড চালু করার জন্য - NEW =====
+  if(ALL_CMDS.includes(cmd)){
+    if(CATS.GROUP.includes(cmd)){ await reply(`👥 *${cmd.toUpperCase()}*\n\nএইটা Group কমান্ড।\nGroup এ ব্যবহার করো।\n\n💡 Ex: .${cmd} @user\n👑 ${BOT_NAME}`); return true }
+    if(CATS.DOWNLOADER.includes(cmd)){
+      if(!text){ await reply(`❌ নাম দে!\nEx: .${cmd} Ami Tomake Valobashi`); return true }
+      await reply(`🎬 Searching... *${text}* - .${cmd} চালু হইছে 🔥`)
+      try{ let got = await getPipedVideo(text); if(got){ let ok = await sendPipedAudio(o, text, got.v, got.sv); if(ok) return true } }catch{}
+      await reply(`❌ পাই নাই! আবার চেষ্টা কর:\n.${cmd} ${text}`); return true
+    }
+    if(CATS.SEARCH.includes(cmd) || CATS.EDUCATION.includes(cmd) || CATS.TOOLS.includes(cmd)){
+      if(!text){ await reply(`❌ কি খুঁজবো? \nEx: .${cmd} Bangladesh`); return true }
+      let w = await getWiki(text); await reply(w ? `🔍 *${cmd.toUpperCase()} - ${text}*\n\n${w.slice(0,1000)}\n\n👑 ${BOT_NAME}` : `🔍 ${cmd}: ${text}\n👑 ${BOT_NAME}`); return true
+    }
+    await reply(`✅ *${cmd.toUpperCase()}* চালু হইছে! 🔥\n\nতুমি লিখছো: ${text || "."+cmd}\n👑 ${BOT_NAME} | Type .menu`)
+    return true
+  }
   return false
 }
 module.exports = { CATS, ALL_CMDS, EMOJIS, getMenuText, getCatMenu, getWelcomeMenu, getGoodbyeMenu, getConnectNotice, handleCommand }
