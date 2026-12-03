@@ -1,115 +1,110 @@
-// ===== RANA-X-VIP - commands.js - FULL FIXED v3 =====
-const axios = require('axios')
-const EMOJIS = ["❤️","🔥","👑","😎","✨","💖","🥰","😍","💥","⚡"]
-const CATS = {
-  "OWNER": ["owner","creator","public","private","mode","botmode","support","donate","broadcast","bc","join","leave","block","unblock","ban","unban","del","delete","shutdown"],
-  "MAIN": ["menu","menu2","allmenu","help","commands","list","ping","pong","speed","runtime","uptime","alive","info","bot","about","profile","myinfo","id","stats","system","version","ownerinfo","botinfo","cam","pic","abpro","abbpro","abbprob"],
-  "FUN": ["joke","meme","fact","quote","shayari","love","crush","propose","slap","kiss","hug","pat","cuddle","dance","sing","roast","insult","compliment","truth","dare","ship","compatibility","beautiful","ugly","luck","horoscope","zodiac","aura","vibe","fun","happy","sad","angry","cry","laugh","smile","wink","poke","tickle","bite","wave","hello","bye","goodmorning","goodnight"],
-  "GAME": ["tictactoe","quiz","riddle","guess","dice","coin","slot","rps","blackjack","trivia","math","word","hangman","flip","roll","lottery","football","cricket","hunt","fight","battle","duel","race","truthordare","wouldyou","neverhave"],
-  "DOWNLOADER": ["play","song","video","romantic","dj","funny","romanticvideo","djbangla","funnyvideo","ytmp3","ytmp4","tiktok","igdl","fbdl","reels","insta","spotify","pinterest","mediafire","terabox","apk","wallpaper","ringtone","ytaudio","ytvideo","ytsearch","tiktokdl","fbvideo","mp3","mp4","audio","download","dl"],
-  "IMAGE": ["sticker","s","vv","vv2","vv3","viewonce","take","steal","toimg","toimage","tovid","tomp3","blur","circle","invert","grey","attp","ttp","emojimix","removebg","upscale","enhance","cartoon","anime","logo","banner","thumbnail","poster","dp","pfp","avatar","background","neon","glow"],
-  "GROUP": ["admin","admins","announce","antibot","antilink","antisticker","antimedia","antistatus","antimention","antispam","approve","close","desc","disappear","everyone","filter","groupinfo","hidetag","invite","kick","kickall","leave","linkgroup","lock","mute","open","poll","promote","reject","requests","revoke","rtag","setgpp","subject","tag","tagadmins","tagall","togroupstatus","totag","unlock","unmute","warn","welcome","goodbye","setdesc","setname","link","members","online","vote","rules","groupname","groupdesc","add","demote","setppgc","groupopen","groupclose","kickme","adminlist","memberlist","warns","resetwarn","antibadword","antibad","recent","react","autoreact"],
-  "SEARCH": ["google","image","img","yt","youtube","wiki","weather","news","translate","meaning","dictionary","lyrics","movie","series","animeinfo","github","stalk","search","find","lookup","check","ipinfo","screenshot","qrscan","ocr","define","synonym"],
-  "TOOLS": ["calc","calculator","qr","qrcode","short","url","paste","tts","voice","ai","gpt","ask","chat","imagine","draw","gemini","translate2","currency","convert","timer","reminder","note","notes","todo","password","random","font","fancy","styletext","reverse","uppercase","lowercase","count","wordcount","age","bmi","lovecalc"],
-  "ECONOMY": ["balance","bank","daily","work","rob","gamble","bet","lottery2","shop","buy","sell","transfer","pay","leaderboard","top","rich","wallet","deposit","withdraw","money","cash","gold","diamond","xp","level","rank","claim","gift","bonus","jackpot","casino","roulette","loan","invest","stock","crypto","trade","market"],
-  "LOVE": ["couple","love2","marry","divorce","propose2","rose","gift2","hug2","kiss2","miss","crush2","bf","gf","partner","soulmate","lovestory","lovepoem","loveshayari","breakup","dating","flirt","pickup","romantic","valentine","anniversary","wedding","single","lovemeter","lovetest","heart","heartbreak","lonely","missyou","loveyou"],
-  "ISLAMIC": ["quran","hadith","dua","namaz","azan","ramadan","allah","islam","surah","ayat","prayer","tasbih","islamic","muslim","namaztime","prayertime","qibla","hajj","umrah","zakat","eid","jumma","allahname","prophet","muhammad","dua2","kalima","salah","wudu","roza","iftar","sehri","eidmubarak","gojol","nasheed"],
-  "MUSIC": ["lyrics2","play2","playlist","radio","bass","nightcore","slowed","reverb","8d","lofi","remix","song2","music","audio2","mp3dl","spotifydl","hindi","bangla","english","punjabi","tamil","hiphop","rap","pop","rock","jazz","dj","beat","singer","album","topmusic"],
-  "EDUCATION": ["math2","science","history","english2","bangla2","gk","exam","question","answer","homework","essay","story","poem","letter","study","school","college","university","teacher","student","book","books","novel","geography","physics","chemistry","biology","maths","algebra","computer","programming","coding","python","javascript","java","html","css","space","nasa","earth","moon","animal","health","doctor","yoga","recipe","travel","country","language","business","law","police","army"],
-  "ATTITUDE": ["bio","caption","status","attitude","sad2","happy2","alone","broken","savage","cool","king","queen","boss","legend","attitude2","sadstatus","savagestatus","kingstatus","queenstatus","badboy","badgirl","hero","villain","ninja","dragon","phoenix","tiger","lion","wolf","ghost","devil","angel","star","moon","sun","sky","dream","magic","power","fire","ice","storm","dark","light","pro","x","ultra","pawar"],
-  "ANIME": ["waifu","neko","shinobu","megumin","anime2","manga2","cosplay","naruto","onepiece","dragonball","animegirl","bite2","blush","bonk","cry2","cuddle2","dance2","facepalm","highfive","hug3","kiss3","laugh2","lick","nom","nuzzle","pat2","poke2","slap2","smile2","smug","animeboy","animesearch","animequote","animewall","animepic","animememe"],
-  "REACTION": ["slap3","hug4","kiss4","pat3","cuddle3","poke3","bite3","lick2","nom2","blush2","smile3","cry3","laugh3","dance3","wave2","highfive2","tickle2","tease","comfort","cheer","motivate","congrats","celebrate","party","clap","bow","salute","sorry","thankyou","goodluck","hugme","kissme","loveme"],
-  "EMOJI": ["emoji","emoji2","emoji3","emoji4","emojis","emot","emojimix3","kaomoji","funemoji","loveemoji","sademoji","animalemoji","foodemoji","flagemoji","heartemoji","fireemoji","cuteemoji"],
-  "PREMIUM": ["premium","vip","buybot","rent","panel","hosting","session2","pair2","trending","new","topbot","bestbot","vip2","premium2","gold2","diamond2","elite","legend2","master","superbot","turbo","max","ultrapro"],
-  "STICKER PACK": ["stickerpack","stickerlist","stickermaker","stickerfun","stickerlove","stickersad","stickerangry","stickeranime","stickerdog","stickercat","stickerbaby","stickerboy","stickergirl","stickerking","stickerqueen","stickermeme","stickeremoji2","stickerattitude","stickercute","stickerhot","stickercool","stickerfunny","stickerhappy","stickerbirthday","stickergoodmorning","stickergoodnight","stickereid"],
-  "GENERAL": ["hi","hello2","hey","yo","hii","hola","namaste","assalamualaikum","salam","goodday","welcome3","thank","thanks","please","sorry2","excuse","congrats2","happybirthday","birthday","anniversary2","newyear","christmas","diwali","eid2","holi","goodluck2","takecare","seeyou","missyou2","loveyou2","cute2","smart2","beautiful3","cool2","awesome","amazing","wow","omg","lol","haha","ok","yes","no","maybe"],
-  "CHANNEL": ["channel","follow","joinchannel","viewchannel","channellink","channelmenu"],
-  "ANTI": ["antilink","antisticker","antimedia","antistatus","antimention"]
+// ===== RANA-X-VIP - index.js - FULL =====
+require('http').createServer((req,res)=>res.end('RANA-X-VIP BOT ONLINE')).listen(process.env.PORT || 3000)
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys')
+const pino = require('pino')
+const fs = require('fs')
+const { handleCommand, getMenuText, getWelcomeMenu, getGoodbyeMenu, getConnectNotice } = require('./commands.js')
+
+const OWNER = "8801636487523"
+const OWNER_NAME = "RANA"
+const BOT_NAME = "RANA-X-VIP"
+const CHANNEL_LINK = "https://whatsapp.com/channel/0029Vb6s"
+const CHANNEL_JID = ""
+
+globalThis.BOT_STATE = { recentOn:true, autoReactOn:true, welcomeOn:true, goodbyeOn:true, antilinkOn:true, antistickerOn:false, antimediaOn:false, antistatusOn:false, antimentionOn:false }
+globalThis.BOT_MODE = "public"
+globalThis.WARNS = {}
+let userBal = {}
+let userXp = {}
+
+async function start(){
+  const { state, saveCreds } = await useMultiFileAuthState('session')
+  const { version } = await fetchLatestBaileysVersion()
+  const sock = makeWASocket({
+    version,
+    logger: pino({level:'silent'}),
+    printQRInTerminal: true,
+    auth: state,
+    browser: ["RANA-X-VIP","Chrome","1.0"]
+  })
+  sock.ev.on('creds.update', saveCreds)
+
+  sock.ev.on('connection.update', async (u)=>{
+    const { connection, lastDisconnect } = u
+    if(connection === 'open'){
+      console.log('✅ BOT CONNECTED - RANA-X-VIP')
+      try{ await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice() }) }catch(e){ console.log("Notify fail:", e.message) }
+    }
+    if(connection === 'close'){
+      let code = lastDisconnect?.error?.output?.statusCode
+      console.log('Connection closed, code:', code)
+      if(code !== DisconnectReason.loggedOut) start()
+      else console.log('LOGGED OUT - Delete session folder and pair again')
+    }
+  })
+
+  sock.ev.on('messages.upsert', async ({messages})=>{
+    try{
+      let m = messages[0]
+      if(!m.message || !m.key) return
+      // fromMe allow for self-test - RANA FIX
+      if(m.key.fromMe && m.key.remoteJid !== sock.user.id) return;
+      let from = m.key.remoteJid
+      let isGroup = from.endsWith('@g.us')
+      let sender = m.key.participant || m.key.remoteJid
+      let body = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || m.message.videoMessage?.caption || ""
+      if(!body) return
+
+      // ANTI-LINK - group only, admin safe
+      if(isGroup && globalThis.BOT_STATE.antilinkOn && /chat\.whatsapp\.com\/|https?:\/\//i.test(body)){
+        let meta = await sock.groupMetadata(from).catch(()=>null)
+        let isAdmin = meta?.participants?.find(p=>p.id===sender)?.admin
+        if(!isAdmin){
+          try{ await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: false, id: m.key.id, participant: sender } }) }catch{}
+          return
+        }
+      }
+
+      if(!body.startsWith('.')) return
+      let args = body.slice(1).trim().split(/ +/)
+      let cmd = args.shift().toLowerCase()
+      let text = args.join(' ')
+      let qCtx = m.message.extendedTextMessage?.contextInfo
+      let mentioned = qCtx?.mentionedJid || []
+      let getTarget = ()=>{
+        if(mentioned[0]) return mentioned[0]
+        if(qCtx?.participant) return qCtx.participant
+        if(text){ let n = text.replace(/[^0-9]/g,''); if(n.length>=10) return n+"@s.whatsapp.net" }
+        return null
+      }
+      let sendV = async (txt)=>{ await sock.sendMessage(from, { text: txt }, { quoted: m }) }
+      let success = async (txt)=>{ await sendV(txt) }
+
+      // PRIVATE MODE - only owner
+      if(globalThis.BOT_MODE === "private" && sender.replace(/[^0-9]/g,'') !== OWNER){ return }
+
+      let done = await handleCommand({ sock, from, m, cmd, text, sender, isGroup, qCtx, mentioned, getTarget, sendV, success, senderThumb: null, BOT_NAME, OWNER_NAME, OWNER, CHANNEL_LINK, CHANNEL_JID, needAdmin: false, userBal, userXp, downloadContentFromMessage, state: globalThis.BOT_STATE })
+      if(!done && !['menu','ping'].includes(cmd)){
+        // unknown command - ignore, no spam
+      }
+    }catch(e){ console.log("MSG ERR:", e.message) }
+  })
+
+  sock.ev.on('group-participants.update', async (u)=>{
+    try{
+      if(u.action === 'add' && globalThis.BOT_STATE.welcomeOn){
+        for(let p of u.participants){
+          let meta = await sock.groupMetadata(u.id).catch(()=>null)
+          await sock.sendMessage(u.id, { text: getWelcomeMenu(p, meta?.subject||"Group", meta?.participants?.length||0, OWNER_NAME), mentions:[p] })
+        }
+      }
+      if(u.action === 'remove' && globalThis.BOT_STATE.goodbyeOn){
+        for(let p of u.participants){
+          let meta = await sock.groupMetadata(u.id).catch(()=>null)
+          await sock.sendMessage(u.id, { text: getGoodbyeMenu(p, meta?.subject||"Group", meta?.participants?.length||0), mentions:[p] })
+        }
+      }
+    }catch(e){ console.log("WELCOME ERR:", e.message) }
+  })
 }
-let ALL_CMDS=[]
-for(let k in CATS) ALL_CMDS=ALL_CMDS.concat(CATS[k])
-ALL_CMDS=[...new Set(ALL_CMDS)]
-function getCatMenu(cat){ if(!CATS[cat]) return null; let t=`╭─━─━─${cat}─━─━─╮\n`; CATS[cat].forEach((c,i)=>{ t+=`┃ ${i+1}. .${c}\n` }); t+=`╰─━─━─━─━─━─╯\n👑 RANA-X-VIP`; return t }
-function getMenuText(ownerName,owner,channelLink){
-  let t=`┌──────────────────┐\n│ 👑 OWNER: ${ownerName||"RANA"} │\n│ 📞 01636487523 │\n│ 📦 ${ALL_CMDS.length}+ Commands │\n└──────────────────┘\n\n`
-  t+=`┌───〔 👑 OWNER 〕───┐\n│ ✦ .owner ✦ .creator ✦ .support\n└──────────────────┘\n\n`
-  t+=`┌───〔 🔥 MAIN 〕───┐\n│ ✦ .menu ✦ .ping ✦ .help\n└──────────────────┘\n\n`
-  t+=`┌───〔 🛡️ ANTI 〕───┐\n│ ✦ .antilink on ✦ .antilink off\n└──────────────────┘\n\n`
-  for(let cat in CATS){ if(cat==="ANTI"||cat==="OWNER"||cat==="MAIN") continue; t+=`🔥 *${cat}* (${CATS[cat].length})\n`; t+=CATS[cat].slice(0,12).map(c=>`  • .${c}`).join("\n")+"\n"; if(CATS[cat].length>12) t+=`  • ... +${CATS[cat].length-12} more\n`; t+=`\n` }
-  t+=`━━━━━━━━━━━━━━\n💡 Full list: .allmenu\n📢 Channel: ${channelLink||""}\n👑 RANA-X-VIP`; return t
-}
-function getConnectNotice(){ return `✅ *BOT CONNECT HOISE!* 🔥\n👑 Owner: RANA\n📞 01636487523\n💡 Menu দেখতে লিখো: *.menu*` }
-function getWelcomeMenu(num,gName,count,ownerName){ let user=num.split('@')[0]; return `🌸 Hello @${user}! Welcome to *${gName}* group!\n👥 Total: ${count}\n💡 Type .menu` }
-function getGoodbyeMenu(num,gName,count){ let user=(num||"").split('@')[0]; return `🥺 @${user} left! Goodbye from *${gName}*!` }
-function pick(a){ return a[Math.floor(Math.random()*a.length)] }
-function rand(n){ return Math.floor(Math.random()*n) }
-async function getWiki(q){ try{ let r=await axios.get("https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(q),{timeout:10000}); if(r.data?.extract) return r.data.extract.slice(0,800) }catch{} return null }
-async function getPipedVideo(query){ let servers=["https://piped.video","https://pipedapi.kavin.rocks","https://pipedapi-libre.kavin.rocks","https://pipedapi.adminforge.de","https://pipedapi.leptons.xyz"]; for(let sv of servers){ try{ let r=await axios.get(sv+"/search?q="+encodeURIComponent(query)+"&filter=videos",{timeout:12000}); let items=r.data?.items||[]; if(items[0]) return {v:items[0],sv} }catch{} } return null }
-async function getPipedAudio(v,sv){ let vid=(v.url||"").split("watch?v=")[1]||v.id; let st=await axios.get(sv+"/streams/"+vid,{timeout:20000}); let audios=[...(st.data?.audioStreams||[]),...(st.data?.adaptiveFormats?.filter(x=>x.mimeType?.includes("audio"))||[])]; audios.sort((a,b)=>(b.bitrate||0)-(a.bitrate||0)); return {audios,vids:st.data?.videoStreams||[],vid} }
-async function sendPipedAudio(o,query,v,sv){ let {audios}=await getPipedAudio(v,sv); if(!audios[0]?.url) return false; let aud=await axios.get(audios[0].url,{responseType:'arraybuffer',timeout:90000,headers:{'User-Agent':'Mozilla/5.0'}}); if(aud.data.byteLength<500000) return false; await o.sock.sendMessage(o.from,{audio:Buffer.from(aud.data),mimetype:'audio/mp4',fileName:(v.title||query)+".mp3"},{quoted:o.m}); return true }
-async function handleCommand(o){
-  const {sock,from,m,cmd,text,sender,isGroup,qCtx,mentioned,getTarget,sendV,success,senderThumb,BOT_NAME,OWNER_NAME,OWNER,CHANNEL_LINK,needAdmin,userBal,userXp,downloadContentFromMessage}=o
-  const reply=sendV
-  let st=o.state||globalThis.BOT_STATE||{recentOn:true,autoReactOn:true,welcomeOn:true,goodbyeOn:true,antilinkOn:true,antistickerOn:false,antimediaOn:false,antistatusOn:false,antimentionOn:false}
-  if(!globalThis.BOT_STATE) globalThis.BOT_STATE=st
-  if(!globalThis.BOT_MODE) globalThis.BOT_MODE="public"
-  if(cmd==='menu'||cmd==='menu2'||cmd==='allmenu'||cmd==='commands'||cmd==='list'){ if(text&&CATS[text.toUpperCase()]){ await reply(getCatMenu(text.toUpperCase())); return true } await reply(getMenuText(OWNER_NAME,OWNER,CHANNEL_LINK)); return true }
-  if(cmd==='ping'||cmd==='pong'||cmd==='speed'||cmd==='alive'){ let s=Date.now(); await reply(`⚡ *PING*\nSpeed: ${Date.now()-s}ms\nStatus: Online 🔥\n👑 ${BOT_NAME}`); return true }
-  if(cmd==='stats'||cmd==='system'||cmd==='version'){ await reply(`👑 *${BOT_NAME}*\n📦 Commands: ${ALL_CMDS.length}+\nMode: ${globalThis.BOT_MODE.toUpperCase()}`); return true }
-  if(cmd==='abpro'||cmd==='abbpro'||cmd==='abbprob'||cmd==='about'||cmd==='info'||cmd==='bot'||cmd==='botinfo'){ await reply(`👑 *${BOT_NAME}*\n👑 Owner: ${OWNER_NAME||"RANA"}\n📞 01636487523\n📦 Commands: ${ALL_CMDS.length}\n⚡ Online\n📢 ${CHANNEL_LINK}`); return true }
-  if(cmd==='help'){ if(!text){ await reply(`💡 Usage: .help <command>\nEx: .help sticker\nTotal: ${ALL_CMDS.length}\nType .menu`); return true } if(ALL_CMDS.includes(text.toLowerCase())){ await reply(`╭── .${text.toLowerCase()}\n│ Available in ${BOT_NAME}\n╰── Owner: ${OWNER_NAME||"RANA"}`); return true } await reply(`❌ .${text} not found. Type .menu`); return true }
-  if(['public','private','mode','botmode'].includes(cmd)){ if(sender.replace(/[^0-9]/g,'')!==String(OWNER).replace(/[^0-9]/g,'')){ await reply("❌ Only Owner!"); return true } if(cmd==='public'){ globalThis.BOT_MODE="public"; await reply("✅ Bot is now *PUBLIC* 🔥"); return true } if(cmd==='private'){ globalThis.BOT_MODE="private"; await reply("🔒 Bot is now *PRIVATE* 🔒"); return true } await reply(globalThis.BOT_MODE==="private"?"🔒 PRIVATE":"✅ PUBLIC"); return true }
-  if(cmd==='approve'||cmd==='approveall'){ if(!isGroup){ await reply("❌ গ্রুপে ব্যবহার কর!"); return true } try{ let req=await sock.groupRequestParticipantsList(from); if(!req.length){ await reply("✅ কোনো Pending নাই!"); return true } for(let r of req){ await sock.groupRequestParticipantsUpdate(from,[r.jid],"approve"); } await reply(`✅ ${req.length} জনকে Approve করে দিছি! 👑`); }catch{ await reply("❌ Approve হইলো না! বটরে Admin বানা!") } return true }
-  if(cmd==='reject'||cmd==='rejectall'){ if(!isGroup){ await reply("❌ গ্রুপে ব্যবহার কর!"); return true } try{ let req=await sock.groupRequestParticipantsList(from); for(let r of req){ await sock.groupRequestParticipantsUpdate(from,[r.jid],"reject"); } await reply(`❌ ${req.length} জনকে Reject করে দিছি!`); }catch{ await reply("❌ Reject হইলো না! বটরে Admin বানা!") } return true }
-  if(cmd==='requests'){ if(!isGroup){ await reply("❌ গ্রুপে ব্যবহার কর!"); return true } try{ let req=await sock.groupRequestParticipantsList(from); if(!req.length){ await reply("✅ কোনো Pending নাই!"); return true } await reply(`📥 *PENDING: ${req.length} জন*\n${req.map((r,i)=>`${i+1}. @${r.jid.split('@')[0]}`).join("\n")}\n\nApprove করতে: .approve all`); }catch{ await reply("❌ দেখতে পারলাম না! বটরে Admin বানা!") } return true }
-  if(cmd==='kickall'){ if(!isGroup){ await reply("❌ গ্রুপে ব্যবহার কর!"); return true } try{ let meta=await sock.groupMetadata(from); let mem=meta.participants.filter(p=>p.id!==sender&&!p.admin).map(p=>p.id); for(let id of mem){ await sock.groupParticipantsUpdate(from,[id],"remove"); } await reply(`🚫 ${mem.length} জনকে Kick করে দিছি!`); }catch{ await reply("❌ Kickall হইলো না! বটরে Admin বানা!") } return true }
-  if(cmd==='poll'||cmd==='vote'){ if(!isGroup){ await reply("❌ গ্রুপে ব্যবহার কর!"); return true } if(!text){ await reply("❌ Ex: .poll কে জিতবে? | RANA | Rahim"); return true } let parts=text.split("|").map(s=>s.trim()).filter(Boolean); await sock.sendMessage(from,{poll:{name:parts[0],values:parts.slice(1).length?parts.slice(1):["Yes","No"],selectableCount:1}},{quoted:m}); return true }
-  if(cmd==='announce'||cmd==='togroupstatus'||cmd==='totag'){ if(!isGroup){ await reply("❌ গ্রুপে ব্যবহার কর!"); return true } if(!text){ await reply("❌ Ex: .announce সবাই শোনো"); return true } let meta=await sock.groupMetadata(from); let mem=meta.participants.map(p=>p.id); await sock.sendMessage(from,{text:`📢 *ANNOUNCE*\n\n${text}\n\n👑 ${BOT_NAME}`,mentions:mem},{quoted:m}); return true }
-  if(cmd==='leave'){ await reply("👋 Bot Leaving... Bye! 🥺"); try{ await sock.groupLeave(from); }catch{} return true }
-  if(cmd==='kickme'){ if(!isGroup){ await reply("❌ গ্রুপে ব্যবহার কর!"); return true } await reply("👋 Bye!"); try{ await sock.groupParticipantsUpdate(from,[sender],"remove"); }catch{} return true }
-  if(cmd==='channel'||cmd==='channellink'||cmd==='channelmenu'){ await reply(`📢 *CHANNEL*\n${CHANNEL_LINK}\n👑 ${BOT_NAME}`); return true }
-  if(cmd==='antilink'&&text==='on'){ st.antilinkOn=true; await reply("✅ Anti-Link ON"); return true }
-  if(cmd==='antilink'&&text==='off'){ st.antilinkOn=false; await reply("❌ Anti-Link OFF"); return true }
-  if(cmd==='antilink'){ await reply(st.antilinkOn?"✅ Anti-Link: ON":"❌ Anti-Link: OFF"); return true }
-  if(cmd==='antisticker'&&text==='on'){ st.antistickerOn=true; await reply("✅ Anti-Sticker ON"); return true }
-  if(cmd==='antisticker'&&text==='off'){ st.antistickerOn=false; await reply("❌ Anti-Sticker OFF"); return true }
-  if(cmd==='antisticker'){ await reply(st.antistickerOn?"✅ Anti-Sticker: ON":"❌ Anti-Sticker: OFF"); return true }
-  if(cmd==='antimedia'&&text==='on'){ st.antimediaOn=true; await reply("✅ Anti-Media ON"); return true }
-  if(cmd==='antimedia'&&text==='off'){ st.antimediaOn=false; await reply("❌ Anti-Media OFF"); return true }
-  if(cmd==='antimedia'){ await reply(st.antimediaOn?"✅ Anti-Media: ON":"❌ Anti-Media: OFF"); return true }
-  if(cmd==='antistatus'&&text==='on'){ st.antistatusOn=true; await reply("✅ Anti-Status ON"); return true }
-  if(cmd==='antistatus'&&text==='off'){ st.antistatusOn=false; await reply("❌ Anti-Status OFF"); return true }
-  if(cmd==='antistatus'){ await reply(st.antistatusOn?"✅ Anti-Status: ON":"❌ Anti-Status: OFF"); return true }
-  if(cmd==='antimention'&&text==='on'){ st.antimentionOn=true; await reply("✅ Anti-Mention ON"); return true }
-  if(cmd==='antimention'&&text==='off'){ st.antimentionOn=false; await reply("❌ Anti-Mention OFF"); return true }
-  if(cmd==='antimention'){ await reply(st.antimentionOn?"✅ Anti-Mention: ON":"❌ Anti-Mention: OFF"); return true }
-  if(cmd==='del'||cmd==='delete'){ let q=qCtx; if(!q?.stanzaId){ await reply("❌ Reply করে .del লিখো"); return true } try{ await sock.sendMessage(from,{delete:{remoteJid:from,fromMe:false,id:q.stanzaId,participant:q.participant}}); await reply("✅ Deleted!") }catch{ await reply("❌ Failed! বটরে Admin বানা!") } return true }
-  if(cmd==='warn'){ if(!isGroup){ await reply("❌ Use in Group!"); return true } let t=getTarget(); if(!t){ await reply("❌ কাকে Warn দিবো? Tag করো!"); return true } if(!globalThis.WARNS) globalThis.WARNS={}; globalThis.WARNS[t]=(globalThis.WARNS[t]||0)+1; if(globalThis.WARNS[t]>=3){ globalThis.WARNS[t]=0; try{ await sock.groupParticipantsUpdate(from,[t],"remove") }catch{} await reply(`🚫 @${t.split('@')[0]} 3 বার Warn - KICK!`); } else await reply(`⚠️ @${t.split('@')[0]} Warning ${globalThis.WARNS[t]}/3`); return true }
-  if(cmd==='owner'||cmd==='creator'||cmd==='ownerinfo'){ await reply(`👑 OWNER: ${OWNER_NAME||"RANA"}\n📞 ${OWNER}\n📦 ${ALL_CMDS.length} Commands\n📢 ${CHANNEL_LINK}`); return true }
-  if(cmd==='runtime'||cmd==='uptime'){ let s=Math.floor(process.uptime()); await reply(`⏰ *RUNTIME*\n${Math.floor(s/3600)}h ${Math.floor((s%3600)/60)}m ${s%60}s Online\n👑 ${BOT_NAME}`); return true }
-  if(cmd==='myinfo'||cmd==='profile'||cmd==='id'){ await reply(`👤 *YOUR INFO*\n📞 @${sender.split('@')[0]}\n🆔 ${sender}\n👑 ${BOT_NAME}`); return true }
-  if(cmd==='joke'){ await reply("😂 Teacher: Why don't you study?\nStudent: Sir, I run WhatsApp Bot, RANA X VIP BOT! 🤣"); return true }
-  if(cmd==='meme'){ try{ let r=await axios.get("https://meme-api.com/gimme",{timeout:10000}); await sock.sendMessage(from,{image:{url:r.data.url},caption:`😂 *${r.data.title}*`},{quoted:m}) }catch{ await reply("😂 MEME: My bot has 500+ commands, and I got 0 in exam 😭🤣") } return true }
-  if(cmd==='fact'){ try{ let r=await axios.get("https://uselessfacts.jsph.pl/api/v2/facts/random",{timeout:10000}); await reply(`🧠 Fact: ${r.data.text}`) }catch{ await reply("🧠 Fact: Honey never expires! 🍯") } return true }
-  if(cmd==='song'||cmd==='play'){ if(!text){ await reply("❌ Give song name!\nEx: .song Ami Tomake Valobashi"); return true } await reply("🔍 Searching... *"+text+"*"); try{ let got=await getPipedVideo(text); if(!got){ await reply("❌ Song not found!"); return true } let ok=await sendPipedAudio(o,text,got.v,got.sv); if(ok) return true }catch{ await reply("❌ Song not found!"); } return true }
-  if(cmd==='sticker'||cmd==='s'){ try{ let q=qCtx?.quotedMessage; let imgMsg=q?.imageMessage||m.message.imageMessage; let vidMsg=q?.videoMessage||m.message.videoMessage; if(!imgMsg&&!vidMsg){ await reply("❌ Reply on Photo/Video and type .s !"); return true } let type=imgMsg?'image':'video'; let stream=await downloadContentFromMessage(imgMsg||vidMsg,type); let buf=Buffer.concat([]); for await(let chunk of stream){ buf=Buffer.concat([buf,chunk]) } await sock.sendMessage(from,{sticker:buf},{quoted:m}); }catch{ await reply("❌ Sticker failed!") } return true }
-  if(cmd==='tagall'||cmd==='hidetag'||cmd==='everyone'||cmd==='tag'){ if(!isGroup){ await reply("❌ Use in Group!"); return true } try{ let meta=await sock.groupMetadata(from); let members=meta.participants.map(p=>p.id); let txt=`👥 *TAG ALL*\nGroup: ${meta.subject}\nTotal: ${members.length}\n`; members.forEach(id=>txt+="@"+id.split('@')[0]+"\n"); await sock.sendMessage(from,{text:txt,mentions:members},{quoted:m}) }catch{ await reply("❌ Use in Group!") } return true }
-  if(cmd==='kick'){ if(!isGroup){ await reply("❌ Use in Group!"); return true } let t=getTarget(); if(!t){ await reply("❌ কাকে Kick দিবো? Tag করো!"); return true } try{ await sock.groupParticipantsUpdate(from,[t],"remove"); await reply(`🚫 @${t.split('@')[0]} kicked!`)}catch{ await reply("❌ Failed! বটরে Admin বানা!") } return true }
-  if(cmd==='promote'){ if(!isGroup){ await reply("❌ Use in Group!"); return true } let t=getTarget(); if(!t){ await reply("❌ কাকে Promote দিবো?"); return true } try{ await sock.groupParticipantsUpdate(from,[t],"promote"); await reply(`🎉 @${t.split('@')[0]} is now Admin! 👑`)}catch{ await reply("❌ Promote failed!") } return true }
-  if(cmd==='groupinfo'){ if(!isGroup){ await reply("❌ Use in Group!"); return true } let meta=await sock.groupMetadata(from); await reply(`👥 *GROUP INFO*\n🏰 ${meta.subject}\n👥 Members: ${meta.participants.length}`); return true }
-  if(cmd==='calc'||cmd==='calculator'){ try{ let e=text.replace(/[^0-9+\-*/(). ]/g,''); if(!e){ await reply("❌ Ex: .calc 2+2*3"); return true } await reply(`🧮 ${e} = ${eval(e)}`)}catch{ await reply("❌ Wrong calc!") } return true }
-  if(cmd==='ai'||cmd==='gpt'||cmd==='ask'||cmd==='chat'||cmd==='gemini'){ if(!text){ await reply("🤖 Ask something!"); return true } try{ let r=await axios.get("https://text.pollinations.ai/"+encodeURIComponent(text),{timeout:30000}); await reply(`🤖 *AI*\nQ: ${text}\nA: ${String(r.data).slice(0,1500)}`) }catch{ await reply(`🤖 I am RANA-X-VIP-BOT! You said: ${text}`) } return true }
-  if(cmd==='imagine'||cmd==='draw'){ if(!text){ await reply("🎨 What to make?"); return true } try{ await sock.sendMessage(from,{image:{url:"https://image.pollinations.ai/prompt/"+encodeURIComponent(text)},caption:`🎨 Imagine: ${text}`},{quoted:m}) }catch{ await reply(`🎨 Imagining: ${text}...`) } return true }
-  if(cmd==='balance'||cmd==='bank'||cmd==='wallet'){ let bal=userBal[sender]||1000; userBal[sender]=bal; await reply(`💰 *BALANCE*\n@${sender.split('@')[0]}\n💵 ${bal} Coins`); return true }
-  if(cmd==='daily'||cmd==='claim'||cmd==='bonus'){ let gain=100+rand(200); userBal[sender]=(userBal[sender]||1000)+gain; await reply(`🎁 Daily +${gain} Coins!\n💰 Balance: ${userBal[sender]}`); return true }
-  if(ALL_CMDS.includes(cmd)){
-    if(CATS.GROUP.includes(cmd)){ await reply(`👥 *${cmd.toUpperCase()}*\nGroup এ ব্যবহার করো।\n💡 Ex: .${cmd} @user\n👑 ${BOT_NAME}`); return true }
-    if(CATS.DOWNLOADER.includes(cmd)){ if(!text){ await reply(`❌ নাম দে!\nEx: .${cmd} Ami Tomake Valobashi`); return true } await reply(`🎬 Searching... *${text}*`); try{ let got=await getPipedVideo(text); if(got){ let ok=await sendPipedAudio(o,text,got.v,got.sv); if(ok) return true } }catch{} await reply(`❌ পাই নাই!`); return true }
-    if(CATS.SEARCH.includes(cmd)||CATS.EDUCATION.includes(cmd)||CATS.TOOLS.includes(cmd)){ if(!text){ await reply(`❌ কি খুঁজবো? Ex: .${cmd} Bangladesh`); return true } let w=await getWiki(text); await reply(w?`🔍 *${cmd.toUpperCase()} - ${text}*\n\n${w.slice(0,1000)}`:`🔍 ${cmd}: ${text}`); return true }
-    await reply(`✅ *${cmd.toUpperCase()}* চালু হইছে! 🔥\n👑 ${BOT_NAME} | Type .menu`); return true
-  }
-  return false
-}
-module.exports={CATS,ALL_CMDS,EMOJIS,getMenuText,getCatMenu,getWelcomeMenu,getGoodbyeMenu,getConnectNotice,handleCommand}
-function checkAntilink(){ return false; }
-module.exports.checkAntilink=checkAntilink;
+start()
