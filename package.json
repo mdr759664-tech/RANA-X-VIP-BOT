@@ -1,7 +1,7 @@
 {
   "name": "rana-x-vip-bot",
   "version": "1.0.0",
-  "description": "RANA-X-VIP-BOT - Unlimited Public WhatsApp Bot - Bangla Hindi Arbi Song + Video + Audio + Bot Pic",
+  "description": "RANA-X-VIP-BOT",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
@@ -10,7 +10,7 @@
     "node": "20.x"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "6.7.24",
+    "@whiskeysockets/baileys": "6.7.18",
     "axios": "1.7.9",
     "express": "4.21.2",
     "pino": "8.21.0",
