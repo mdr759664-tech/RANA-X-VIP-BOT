@@ -1,5 +1,5 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V9 - LOGIN = GOOGLE CHROME (Ubuntu) =====
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore } = require('@whiskeysockets/baileys')
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V10 - NEW VERSION + CHROME =====
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestWaWebVersion } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
 const P = require('pino')
@@ -21,7 +21,14 @@ const sessions = new Map()
 const pairingLocks = new Map()
 const pairingInProgress = new Map()
 const pairingSockets = new Map()
-const FIXED_VERSION = [2, 3000, 1017050933]
+// ✅ NEW VERSION - পুরান FIXED_VERSION মুইছা ফালাইছি
+async function getLatestVersion(){
+  try{
+    const r = await fetchLatestWaWebVersion({})
+    if(r && r.version) return r.version
+  }catch{}
+  return [2, 3000, 1056109635]
+}
 let qrData = null, welcomeOn = true, goodbyeOn = true, recentOn = true
 let recentCmds = [], recentMsgs = [], userBal = {}, userXp = {}
 const noticeSentMap = new Map()
@@ -64,7 +71,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   }catch{ await sock.sendMessage(from, { text: menuTxt }, {quoted: msg}) }
 }
 
-// ===== LOGIN V9 - GOOGLE CHROME (Ubuntu) - DIRECT =====
+// ===== LOGIN V10 - NEW VERSION + GOOGLE CHROME =====
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('Please wait, Pair is running... Try again after 5 sec')
@@ -79,8 +86,8 @@ async function getPairCode(raw){
     sessions.delete(raw)
     try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
     const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+raw)
-    // ✅ LOGIN = Google Chrome (Ubuntu) - WhatsApp এইটারে চিনে, RANA-X-VIP-BOT দিলে চিনে না
-    const sock = makeWASocket({ version: FIXED_VERSION, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: ["Ubuntu", "Chrome", "20.0.04"], syncFullHistory: false, markOnlineOnConnect: false, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
+    const version = await getLatestVersion()
+    const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: ["Ubuntu", "Chrome", "20.0.04"], syncFullHistory: false, markOnlineOnConnect: false, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
     pairingSockets.set(raw, sock)
     sock.ev.on('creds.update', saveCreds)
     sock.ev.on('connection.update', async (u) => {
@@ -123,8 +130,7 @@ async function startBot(number){
   try{
     if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
     const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
-    const version = FIXED_VERSION
-    // ✅ এখানেও Google Chrome (Ubuntu) - নাইলে Pair হইলেও Reconnect এ আবার RANA-X-VIP-BOT হইয়া Logout হইবো
+    const version = await getLatestVersion()
     const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: ["Ubuntu", "Chrome", "20.0.04"], syncFullHistory: false, generateHighQualityLinkPreview: false, markOnlineOnConnect: true, retryRequestOnTimeout: true, maxMsgRetryCount: 5, keepAliveIntervalMs: 25000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
     sess.sock = sock; sock.ev.on('creds.update', saveCreds)
     sock.ev.on('connection.update', async (u) => {
