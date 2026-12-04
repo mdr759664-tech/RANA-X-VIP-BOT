@@ -21,8 +21,8 @@ const sessions = new Map()
 const pairingLocks = new Map()
 const pairingInProgress = new Map()
 const pairingSockets = new Map()
-// ✅ V13 - GOOGLE CHROME WINDOWS LOGIN - সব বটে এইটাই থাকবো
-const BROWSER = ["Windows", "Chrome", "20.0.04"]
+// ✅ FIXED BY ME - Ubuntu Chrome 131 - এইটাই এখন Login করাইবো
+const BROWSER = ["Ubuntu", "Chrome", "131.0.0.0"]
 async function getLatestVersion(){
   try{
     const r = await fetchLatestBaileysVersion()
