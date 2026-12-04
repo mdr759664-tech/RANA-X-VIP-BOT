@@ -1,5 +1,5 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V10 - NEW VERSION + CHROME =====
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestWaWebVersion } = require('@whiskeysockets/baileys')
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V11 - FIXED - NO FETCH - CHROME + NEW VERSION =====
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
 const P = require('pino')
@@ -21,14 +21,9 @@ const sessions = new Map()
 const pairingLocks = new Map()
 const pairingInProgress = new Map()
 const pairingSockets = new Map()
-// ✅ NEW VERSION - পুরান FIXED_VERSION মুইছা ফালাইছি
-async function getLatestVersion(){
-  try{
-    const r = await fetchLatestWaWebVersion({})
-    if(r && r.version) return r.version
-  }catch{}
-  return [2, 3000, 1056109635]
-}
+// ✅ V11 FIX - কোনো fetch নাই, ডাইরেক্ট নতুন Version
+const NEW_VERSION = [2, 3000, 1056109635]
+async function getLatestVersion(){ return NEW_VERSION }
 let qrData = null, welcomeOn = true, goodbyeOn = true, recentOn = true
 let recentCmds = [], recentMsgs = [], userBal = {}, userXp = {}
 const noticeSentMap = new Map()
@@ -71,7 +66,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   }catch{ await sock.sendMessage(from, { text: menuTxt }, {quoted: msg}) }
 }
 
-// ===== LOGIN V10 - NEW VERSION + GOOGLE CHROME =====
+// ===== LOGIN V11 - NEW VERSION + GOOGLE CHROME =====
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('Please wait, Pair is running... Try again after 5 sec')
