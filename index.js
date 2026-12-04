@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V8 - LOGIN FIXED =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V9 - LOGIN = GOOGLE CHROME (Ubuntu) =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -64,7 +64,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   }catch{ await sock.sendMessage(from, { text: menuTxt }, {quoted: msg}) }
 }
 
-// ===== LOGIN SYSTEM V8 - FIXED - Pair + QR আলাদা =====
+// ===== LOGIN V9 - GOOGLE CHROME (Ubuntu) - DIRECT =====
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('Please wait, Pair is running... Try again after 5 sec')
@@ -79,13 +79,13 @@ async function getPairCode(raw){
     sessions.delete(raw)
     try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
     const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+raw)
-    const sock = makeWASocket({ version: FIXED_VERSION, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: ["RANA-X-VIP-BOT", "Chrome", "2.3000.1017050933"], syncFullHistory: false, markOnlineOnConnect: false, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
+    // ✅ LOGIN = Google Chrome (Ubuntu) - WhatsApp এইটারে চিনে, RANA-X-VIP-BOT দিলে চিনে না
+    const sock = makeWASocket({ version: FIXED_VERSION, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: ["Ubuntu", "Chrome", "20.0.04"], syncFullHistory: false, markOnlineOnConnect: false, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
     pairingSockets.set(raw, sock)
     sock.ev.on('creds.update', saveCreds)
     sock.ev.on('connection.update', async (u) => {
       if(u.connection === 'open'){ console.log('PAIR SUCCESS - CONNECTED: '+raw); pairingInProgress.delete(raw); pairingSockets.delete(raw); setTimeout(()=> startBot(raw), 1000) }
     })
-    await new Promise(r=> setTimeout(r, 2000))
     let code = await sock.requestPairingCode(raw)
     if(!code) throw new Error('WhatsApp busy, try again after 20 sec')
     return code.replace(/-/g,'')
@@ -99,7 +99,7 @@ app.get('/', (req,res) => {
   let html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>RANA-X-VIP-BOT</title>'
   html += '<style>*{font-family:sans-serif;box-sizing:border-box;margin:0;padding:0}body{background:#0a0a0a;color:white}.top{background:#ff8c00;padding:12px 15px;display:flex;align-items:center;justify-content:space-between;color:black}.card{background:#1a1a1a;margin:15px;border-radius:25px;padding:20px}.title{color:#ff8c00;font-weight:800;font-size:22px;text-align:center}.inputBox{background:#2a2a2a;border:2px solid #ff8c00;border-radius:18px;display:flex;padding:5px 12px;margin-top:15px}.inputBox input{border:0;outline:0;flex:1;padding:12px 5px;background:transparent;color:white}.inputBox select{border:0;background:#2a2a2a;color:#ff8c00;font-weight:700}.bigBtn{width:100%;background:linear-gradient(90deg,#ff8c00,#ff5500);color:white;border:0;padding:15px;border-radius:30px;font-weight:800;font-size:16px;margin-top:18px;cursor:pointer}.codeCard{background:#222;border:2px solid #ff8c00;border-radius:20px;padding:18px;margin-top:20px}.xBox{display:flex;gap:8px;justify-content:center;margin:12px 0}.x{width:38px;height:38px;border-radius:50%;border:2px solid #ff8c00;display:flex;align-items:center;justify-content:center;color:#ff8c00;font-weight:800;background:#000}.copyBtn{background:#ff8c00;color:black;border:none;padding:12px 25px;border-radius:25px;font-weight:800;cursor:pointer}</style></head><body>'
   html += '<div class="top"><span>👑</span><div><b>👑 RANA-X-VIP-BOT</b><br><small>'+ALL_CMDS.length+'+ Commands - '+sessions.size+' Connected - 24H Active</small></div><span>🔥</span></div>'
-  html += '<div class="card"><div class="title">👑 Pair Your Bot 👑</div><div style="text-align:center;font-size:13px;color:#aaa;margin-top:5px">RANA-X-VIP-BOT - 24H Active - RANA-X-VIP-BOT Device</div>'
+  html += '<div class="card"><div class="title">👑 Pair Your Bot 👑</div><div style="text-align:center;font-size:13px;color:#aaa;margin-top:5px">RANA-X-VIP-BOT - 24H Active - Google Chrome Login</div>'
   html += '<div style="display:flex;gap:8px;justify-content:center;margin:15px 0"><button style="background:#ff8c00;color:black;border:0;padding:9px 16px;border-radius:20px;font-weight:700">🔑 Pair Code</button><button style="background:#333;color:#ff8c00;border:0;padding:9px 16px;border-radius:20px" onclick="getQR()">⊞ QR Code</button></div>'
   html += '<input id="searchCountry" placeholder="🔍 Search Country..." style="width:100%;padding:10px;background:#2a2a2a;color:white;border:2px solid #ff8c00;border-radius:12px;margin-bottom:8px"><div class="inputBox"><select id="cc"></select><input id="num" placeholder="Ex: 1636487523"></div><button class="bigBtn" onclick="getPair()">✨ Get My Pair Code →</button>'
   html += '<div class="codeCard"><div style="font-weight:700">🔒 Your Pairing Code</div><div class="xBox" id="xbox"><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div></div><div style="text-align:center"><button class="copyBtn" onclick="copyCode()">📋 Copy Code</button><p id="copyMsg" style="display:none;color:#00ff00;font-weight:700">✅ Copied! Paste in WhatsApp</p></div><div id="qrbox" style="display:none;text-align:center"><img id="qrimg" style="width:220px;border-radius:15px;border:3px solid #ff8c00"></div></div></div>'
@@ -124,7 +124,8 @@ async function startBot(number){
     if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
     const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
     const version = FIXED_VERSION
-    const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: ["RANA-X-VIP-BOT", "Chrome", "2.3000.1017050933"], syncFullHistory: false, generateHighQualityLinkPreview: false, markOnlineOnConnect: true, retryRequestOnTimeout: true, maxMsgRetryCount: 5, keepAliveIntervalMs: 25000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
+    // ✅ এখানেও Google Chrome (Ubuntu) - নাইলে Pair হইলেও Reconnect এ আবার RANA-X-VIP-BOT হইয়া Logout হইবো
+    const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: ["Ubuntu", "Chrome", "20.0.04"], syncFullHistory: false, generateHighQualityLinkPreview: false, markOnlineOnConnect: true, retryRequestOnTimeout: true, maxMsgRetryCount: 5, keepAliveIntervalMs: 25000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
     sess.sock = sock; sock.ev.on('creds.update', saveCreds)
     sock.ev.on('connection.update', async (u) => {
       const { connection, lastDisconnect, qr } = u; if(qr){ sess.qr = qr; qrData = qr }
