@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V29 - FINAL LOGIN FIXED =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V30 - LOGIN V29 HUBOHU - COMMAND PUBLIC FIX =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -63,13 +63,15 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   let userName = sender ? sender.split('@')[0] : "User"
   let menuTxt = `┌─── ${BOT_NAME} ───\n│ 🌸 RUN   : ${hh}h ${mm}m ${ss}s\n│ ❤️ MODE  : PRIVATE 🫣\n│ 👀 PREFIX : .\n│ 💜 RAM   : ${mem} / 512 MB\n│ 🌧️ TIME  : ${time}\n│ 🫂 USER  : ${userName}\n│ 🕊️ CHANNEL : ${CHANNEL_LINK}\n└──────────────\n\nType .menu <package> for more\n\nMade with love by ${BOT_NAME} 🫣😘`
   try{ let t2 = getMenuText(OWNER_NAME, OWNER, CHANNEL_LINK, { run:`${hh}h ${mm}m ${ss}s`, time, user:userName, mem }); if(t2) menuTxt = t2 }catch{}
+  if(!CHANNEL_JID){ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch{} }
   let botDP = await getBotDP(sock); if(!botDP) botDP = await getBotThumbFast()
+  let ctxInfo = { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: BOT_NAME, body: "Tap to View Channel 👆", thumbnail: botDP, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: true } }
   try{
-    if(botDP) await sock.sendMessage(from, { image: botDP, caption: menuTxt, contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: BOT_NAME, body: "Contact: "+OWNER_NAME, thumbnail: botDP, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: true } } }, {quoted: msg})
-    else await sock.sendMessage(from, { text: menuTxt }, {quoted: msg})
-  }catch{ await sock.sendMessage(from, { text: menuTxt }, {quoted: msg}) }
+    if(botDP) await sock.sendMessage(from, { image: botDP, caption: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
+    else await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
+  }catch{ await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg}) }
 }
-// ===== V18 LOGIN HUBOHU - V28 ER MORA isRegistered LINE BAD =====
+// ===== LOGIN - V29 HUBOHU - EKHANE HAT DEWA HOY NAI =====
 async function createBotSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
@@ -87,17 +89,13 @@ async function getPairCode(raw){
   pairingLocks.set(raw, true)
   try{
     let sess = sessions.get(raw)
-    // ✅ V18 HUBOHU - Socket thakle oitai, notun banabo na
     if(sess && sess.sock){
       if(sess.connected) throw new Error('Already CONNECTED!')
       let code = await sess.sock.requestPairingCode(raw)
       return code.replace(/-/g,'')
     }
-    // ✅ V18 HUBOHU - Notun Socket, QR asa porjonto wait
     let { sock, alreadyRegistered } = await createBotSocket(raw)
     if(alreadyRegistered){
-      // ✅ V29 FIX - alreadyRegistered hoileo jodi connected na hoy, tahole mori session muche notun banabo
-      // V28 e ekhanei atkaia thakto
       let s2 = sessions.get(raw)
       if(s2 && !s2.connected){
         try{ sock.end() }catch{}; sessions.delete(raw)
@@ -185,18 +183,41 @@ function attachBotEvents(sock, sess, numKey){
     })
     sock.ev.on('messages.upsert', ({messages}) => { for(const m of messages){ console.log('MSG GOT:', m.key.fromMe, m.key.remoteJid, (m.message?.conversation||m.message?.extendedTextMessage?.text||'').slice(0,50)); handleOneMessage(sock, m).catch(e=> console.log('Msg Err: '+e.message)) } })
 }
+// ===== COMMAND FIX - V30 - PUBLIC + SELF + GROUP ALADA =====
 async function handleOneMessage(sock, m){
   if(!m.message) return
-  const from=m.key.remoteJid; const isGroup = from.endsWith('@g.us')
-  const sender = m.key.participant || m.participant || (m.key.fromMe ? OWNER+"@s.whatsapp.net" : from)
-  const body=m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || m.message.videoMessage?.caption || m.message.buttonsResponseMessage?.selectedButtonId || m.message.templateButtonReplyMessage?.selectedId || ""
+  const from = m.key.remoteJid
+  const isGroup = from.endsWith('@g.us')
+  const isSelf = !!m.key.fromMe
+  // ✅ FIX - নিজের ID দিয়া লিখলেও sender = বটের নিজের নম্বর, OWNER ভুল ধরবে না
+  let botJid = ""
+  try{ botJid = sock.user?.id || "" }catch{}
+  let botNum = botJid ? botJid.split(':')[0].split('@')[0] : ""
+  let sender = ""
+  if(isSelf){
+    sender = botJid.includes('@') ? botJid : (botNum + "@s.whatsapp.net")
+  } else {
+    sender = m.key.participant || m.participant || from
+  }
+  // ✅ FIX - Owner = OWNER (01636) OR Bot নিজে (01755) - ২ জনই Owner
+  const isOwnerSender = isOwnerNum(sender) || isSelf || (botNum && sender.includes(botNum))
+  const isSelfChat = !isGroup && (isSelf || from === sender)
+
+  const body = m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || m.message.videoMessage?.caption || m.message.buttonsResponseMessage?.selectedButtonId || m.message.templateButtonReplyMessage?.selectedId || ""
   const qCtx = m.message.extendedTextMessage?.contextInfo; const mentioned = qCtx?.mentionedJid || []
+
+  // ✅ FIX - প্রত্যেককে 10,000 ব্যালেন্স
+  if(userBal[sender] === undefined) userBal[sender] = 10000
+  if(userXp[sender] === undefined) userXp[sender] = 0
+
   let senderThumb = thumbCache.get(sender) || null; if(!thumbCache.has(sender)) getSenderThumbFast(sock, sender)
   const sendV = async (txt) => sock.sendMessage(from, vBoxWithThumb(senderThumb, txt), {quoted:m})
   const getTarget = () => mentioned[0] || (qCtx?.participant) || null
-  if(isGroup && !m.key.fromMe){
-    let s = gSet(from); let admin = await isAdminCheck(sock, from, sender); let owner = isOwnerNum(sender)
-    if(!admin && !owner){
+
+  // ✅ GROUP ANTI-SYSTEM - খালি অন্য লোকের জন্য, Owner / Self এর জন্য না
+  if(isGroup && !isSelf && !isOwnerSender){
+    let s = gSet(from); let admin = await isAdminCheck(sock, from, sender)
+    if(!admin){
       if(s.banned && s.banned[sender]){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; return }
       if(s.antisticker && m.message.stickerMessage){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "sticker"); return }
       if(s.antimedia && (m.message.imageMessage || m.message.videoMessage || m.message.audioMessage)){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "antimedia"); return }
@@ -215,17 +236,37 @@ async function handleOneMessage(sock, m){
     if(!body.startsWith('.') && m.message.stickerMessage) return
     if(!body.startsWith('.')){ if(body) reactFast(sock, from, m); return }
   }
-  if(!body.startsWith('.')){ if(body) reactFast(sock, from, m); return }
+  // ✅ SELF / DM - কমান্ড না হইলে react দিয়া ফেরত, কমান্ড হইলে নিচে যাবে
+  if(!body.startsWith('.')){
+    if(body && !isSelf) reactFast(sock, from, m)
+    return
+  }
   const args = body.slice(1).trim().split(/ +/); const cmd=args[0].toLowerCase(); const text = args.slice(1).join(' ')
   reactCommand(sock, from, m)
   const success = async (txt) => { let t = txt.startsWith("✅") || txt.startsWith("❌") ? txt : "✅ "+txt; return sock.sendMessage(from, vBoxWithThumb(senderThumb, t), {quoted:m}) }
-  const needAdmin = async ()=>{ if(!isGroup){ await sendV("❌ Use in Group!"); return false } let a = await isAdminCheck(sock, from, sender); if(!a && !isOwnerNum(sender)){ await sendV("❌ Only Group Admin can use this!"); return false } return true }
+  // ✅ GROUP COMMAND = গ্রুপেই চলবে, DM COMMAND = DM / SELF এ চলবে, PUBLIC = সব জায়গায়
+  const GROUP_ONLY = ['tagall','tag','all','kick','promote','admin','demote','ban','unban','mute','unmute','warn','resetwarn','warns','groupinfo','ginfo','antilink','antimention','antibot','antibadword','antibad','antispam','antisticker','antistick','antimedia','antistatus','welcome','goodbye']
+  const needAdmin = async ()=>{
+    if(!isGroup){ await sendV("❌ এই কমান্ড গ্রুপে চালাও!"); return false }
+    if(isOwnerSender) return true
+    let a = await isAdminCheck(sock, from, sender); if(!a){ await sendV("❌ Only Group Admin can use this!"); return false } return true
+  }
+
+  // ✅ PUBLIC COMMAND - আগে index.js এরটা চালাবো, commands.js পরে - যাতে .ping/.menu আটকায়া না থাকে
+  if(cmd==='ping' || cmd==='pong' || cmd==='speed'){ await sendV(`PONG: ${Date.now()%200+45} Ms\nBot: ${BOT_NAME}\nOwner: ${OWNER_NAME}\nBalance: ${userBal[sender]}`); return }
+  if(cmd==='menu' || cmd==='allmenu' || cmd==='commands' || cmd==='list'){ await sendMenuWithChannel(sock, from, m, senderThumb, sender); return }
+  if(cmd==='channel' || cmd==='channelmenu' || cmd==='channellink' || cmd==='viewchannel' || cmd==='joinchannel' || cmd==='follow'){ await sendChannelView(sock,from,m,senderThumb); return }
+  if(cmd==='owner' || cmd==='creator' || cmd==='rana'){ await sendV(`OWNER INFO\n\nName: ${OWNER_NAME}\nNumber: ${OWNER}\nBot: ${botNum}\nBalance: ${userBal[sender]}\nChannel: ${CHANNEL_LINK}\n\n${BOT_NAME}`); return }
+  if(cmd==='bal' || cmd==='balance' || cmd==='money' || cmd==='wallet'){ await sendV(`💰 Balance: ${userBal[sender]}\nUser: ${sender.split('@')[0]}`); return }
+
   try{
-    let ctx = { sock, from, m, cmd, text, sender, isGroup, qCtx, mentioned, getTarget, sendV, success, senderThumb, BOT_NAME, OWNER_NAME, OWNER, CHANNEL_LINK, CHANNEL_JID, needAdmin, userBal, userXp, downloadContentFromMessage, axios, body, args, command: cmd, reply: sendV, ownerNumber: OWNER, ownerName: OWNER_NAME, channelLink: CHANNEL_LINK, isOwner: isOwnerNum(sender), isAdmin: await isAdminCheck(sock, from, sender).catch(()=>false), groupName: isGroup ? (await getGroupMetaCached(sock, from))?.subject : "Inbox", participants: isGroup ? (await getGroupMetaCached(sock, from))?.participants : [] }
+    let ctx = { sock, from, m, cmd, text, sender, isGroup, isSelf, isSelfChat, qCtx, mentioned, getTarget, sendV, success, senderThumb, BOT_NAME, OWNER_NAME, OWNER, CHANNEL_LINK, CHANNEL_JID, needAdmin, userBal, userXp, downloadContentFromMessage, axios, body, args, command: cmd, reply: sendV, ownerNumber: OWNER, ownerName: OWNER_NAME, channelLink: CHANNEL_LINK, isOwner: isOwnerSender, isAdmin: isGroup ? await isAdminCheck(sock, from, sender).catch(()=>false) : true, groupName: isGroup ? (await getGroupMetaCached(sock, from))?.subject : "Inbox", participants: isGroup ? (await getGroupMetaCached(sock, from))?.participants : [] }
     let done = null
     try{ done = await handleCommand(sock, m, ctx) }catch(e){ console.log("handleCommand err:", e.message) }
     if(done === true) return
+    // ✅ যদি commands.js .ping/.menu খাইয়া ফেলে কিন্তু Reply না দেয়, তাও নিচেরটা চলবে না - তাই উপরে আগেই চালাইছি
   }catch(e){ console.log("handleCommand err2:", e.message) }
+  if(GROUP_ONLY.includes(cmd) && !isGroup){ await sendV("❌ এই কমান্ড গ্রুপে চালাও!"); return }
   if(cmd==='antilink'){ if(!await needAdmin()) return; if(text==='on'||text==='warn'){ gSet(from).antilink=true; gSet(from).antilinkMode='warn'; saveDB(); await sendV("✅ AntiLink mode: WARN"); return } if(text==='kick'){ gSet(from).antilink=true; gSet(from).antilinkMode='kick'; saveDB(); await sendV("✅ AntiLink mode: KICK"); return } if(text==='off'){ gSet(from).antilink=false; saveDB(); await sendV("❌ AntiLink OFF"); return } await sendV(gSet(from).antilink?`✅ AntiLink mode: ${gSet(from).antilinkMode?.toUpperCase()||'WARN'}`:"❌ AntiLink OFF"); return }
   if(cmd==='antimention'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antimention=true; saveDB(); await sendV("antimention on"); return } if(text==='off'){ gSet(from).antimention=false; saveDB(); await sendV("antimention off"); return } await sendV(gSet(from).antimention?"antimention on":"antimention off"); return }
   if(cmd==='antibot'){ if(!await needAdmin()) return; if(text==='on'||text==='kick'){ gSet(from).antibot=true; saveDB(); await sendV("✅ AntiBot has been enabled"); return } if(text==='off'){ gSet(from).antibot=false; saveDB(); await sendV("❌ AntiBot OFF"); return } await sendV(gSet(from).antibot?"✅ AntiBot has been enabled":"❌ AntiBot OFF"); return }
@@ -241,16 +282,12 @@ async function handleOneMessage(sock, m){
   if(cmd==='warn'){ if(!await needAdmin()) return; let t=getTarget(); if(!t) { await sendV("Who to Warn? Tag them!"); return } await doWarn(sock, from, t, "manual warn"); return }
   if(cmd==='resetwarn'){ if(!await needAdmin()) return; let t=getTarget(); if(t){ delete DB.warns[from+"_"+t]; saveDB() } await success("Warn Clear!"); return }
   if(cmd==='warns'){ let t=getTarget()||sender; await sendV("@"+t.split('@')[0]+" Warn: "+(DB.warns[from+"_"+t]||0)+"/3"); return }
-  if(cmd==='welcome' && text==='on'){ welcomeOn=true; await success("Welcome ON"); return }
-  if(cmd==='welcome' && text==='off'){ welcomeOn=false; await success("Welcome OFF"); return }
-  if(cmd==='goodbye' && text==='on'){ goodbyeOn=true; await success("Goodbye ON"); return }
-  if(cmd==='goodbye' && text==='off'){ goodbyeOn=false; await success("Goodbye OFF"); return }
+  if(cmd==='welcome' && text==='on'){ if(!await needAdmin()) return; welcomeOn=true; await success("Welcome ON"); return }
+  if(cmd==='welcome' && text==='off'){ if(!await needAdmin()) return; welcomeOn=false; await success("Welcome OFF"); return }
+  if(cmd==='goodbye' && text==='on'){ if(!await needAdmin()) return; goodbyeOn=true; await success("Goodbye ON"); return }
+  if(cmd==='goodbye' && text==='off'){ if(!await needAdmin()) return; goodbyeOn=false; await success("Goodbye OFF"); return }
   if(cmd==='welcome'){ await sendV(welcomeOn?"Welcome: ON":"Welcome: OFF"); return }
   if(cmd==='goodbye'){ await sendV(goodbyeOn?"Goodbye: ON":"Goodbye: OFF"); return }
-  if(cmd==='menu' || cmd==='allmenu' || cmd==='commands' || cmd==='list'){ await sendMenuWithChannel(sock, from, m, senderThumb, sender); return }
-  if(cmd==='channel' || cmd==='channelmenu' || cmd==='channellink' || cmd==='viewchannel' || cmd==='joinchannel' || cmd==='follow'){ await sendChannelView(sock,from,m,senderThumb); return }
-  if(cmd==='ping' || cmd==='pong' || cmd==='speed'){ await sendV(`PONG: ${Date.now()%200+45} Ms\nBot: ${BOT_NAME}\nOwner: ${OWNER_NAME}`); return }
-  if(cmd==='owner' || cmd==='creator' || cmd==='rana'){ await sendV(`OWNER INFO\n\nName: ${OWNER_NAME}\nNumber: ${OWNER}\nChannel: ${CHANNEL_LINK}\n\n${BOT_NAME}`); return }
   if(cmd==='tagall' || cmd==='tag' || cmd==='all'){ if(!isGroup){ await sendV("Use in Group!"); return } try{ let meta=await getGroupMetaCached(sock, from); let mem=meta.participants.map(p=>p.id); let txt=`TAG ALL - ${meta.subject}\n\n${mem.map((id,i)=>`${i+1}. @${id.split('@')[0]}`).join("\n")}\n\n${text||"Everyone come!"}\n\n${BOT_NAME}`; await sock.sendMessage(from,{text:txt,mentions:mem},{quoted:m}) }catch(e){ await sendV("TagAll failed!") } return }
   if(cmd==='kick'){ let t=getTarget(); if(!t){ await sendV("Who to Kick? Tag them!"); return } try{ await sock.groupParticipantsUpdate(from,[t],"remove"); await success(`@${t.split('@')[0]} Kicked!`) }catch{ await sendV("Failed to Kick! Make Bot Admin!") } return }
   if(cmd==='promote' || cmd==='admin'){ let t=getTarget(); if(!t){ await sendV("Who to Promote? Tag them!"); return } try{ await sock.groupParticipantsUpdate(from,[t],"promote"); await success(`@${t.split('@')[0]} is now Admin!`) }catch{ await sendV("Promote failed!") } return }
@@ -267,4 +304,5 @@ async function handleOneMessage(sock, m){
 console.log('Telegram OFF - WhatsApp Only Mode')
 setInterval(()=>{ try{ for(let [num, sess] of sessions){ if(sess && sess.sock && sess.connected){ sess.sock.sendPresenceUpdate('available').catch(()=>{}) } } }catch{} }, 60000)
 setInterval(()=>{ console.log('RANA-X-VIP-BOT Alive - 24H - Connected: '+sessions.size) }, 600000)
-app.listen(process.env.PORT||3000, ()=>{ console.log('RANA-X-VIP-BOT running - '+ALL_CMDS.length+' Commands - 24H') })
+// ✅ V30 - Auto-Start - লগিন না, খালি চালু হওয়ার পর পুরান Session দিয়া বট চালু করা
+app.listen(process.env.PORT||3000, ()=>{ console.log('RANA-X-VIP-BOT running - '+ALL_CMDS.length+' Commands - 24H'); setTimeout(async()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered){ console.log('AUTO START BOT: '+f); await startBot(f) } } } }catch(e){ console.log('AutoStart Err: '+e.message) } }, 2000) })
