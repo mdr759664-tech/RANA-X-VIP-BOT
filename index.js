@@ -1,20 +1,12 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V32 - SINGLE FILE - commands.js INDEX ER VITORE =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V34 FIXED - LOGIN HAT DEWA HOY NAI =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
 const P = require('pino')
 const fs = require('fs')
 const axios = require('axios')
-// ✅ V32 - commands.js ALADA LAGBE NA - SOB INDEX ER VITORE BOSANO
-const CATS = { menu:1, owner:1, group:1, fun:1, download:1, tools:1 }
-const ALL_CMDS = ['ping','menu','allmenu','commands','list','owner','rana','creator','bal','balance','money','wallet','channel','tagall','tag','all','kick','promote','admin','demote','ban','unban','mute','unmute','warn','resetwarn','warns','groupinfo','ginfo','antilink','antimention','antibot','antibadword','antibad','antispam','antisticker','antistick','antimedia','antistatus','welcome','goodbye','sticker','s','toimg','vv3','viewonce','vv','song','play','del','delete']
-const EMOJIS = ["🔥","💜","✨","🌸","👑"]
-function getMenuText(ownerName, owner, channelLink, info){ return `┌─── RANA-X-VIP-BOT ───\n│ 🌸 RUN   : ${info.run}\n│ ❤️ MODE  : PUBLIC ✅\n│ 👀 PREFIX : .\n│ 💜 RAM   : ${info.mem} / 512 MB\n│ 🌧️ TIME  : ${info.time}\n│ 🫂 USER  : ${info.user}\n│ 💰 BAL   : 10000\n│ 🕊️ CHANNEL : ${channelLink}\n└──────────────\n\n📌 PUBLIC: .ping .menu .bal .owner .sticker .song .vv3\n📌 GROUP: .tagall .kick .promote .mute .unmute .warn .antilink .welcome\n\nMade with love by RANA-X-VIP-BOT 🫣😘` }
-function getCatMenu(cmd){ return `📂 ${cmd.toUpperCase()} MENU\n\nType .menu for full list\nRANA-X-VIP-BOT` }
-async function handleCommand(sock, m, ctx){ return false }
-function getWelcomeText(userName, count, gName, date, time, ownerName){ return `🎉 Welcome @${userName}!\n\nGroup: ${gName}\nMembers: ${count}\nDate: ${date} ${time}\n\nRANA-X-VIP-BOT` }
-function getGoodbyeText(userName, count, gName, date, time, ownerName){ return `👋 Bye @${userName}!\n\nGroup: ${gName}\nMembers: ${count}\n\nRANA-X-VIP-BOT` }
-function getConnectNotice(ownerName, owner){ return `✅ RANA-X-VIP-BOT CONNECTED!\n\nOwner: ${ownerName}\nBot is now ONLINE 24H ✅\nType .ping to test` }
+// ✅ V34 FIX - NAKOL BAD, ASOL commands.js LINK - LOGIN E HAT DEWA HOY NAI
+const { CATS, ALL_CMDS, getMenuText, getCatMenu, EMOJIS, handleCommand, getWelcomeText, getGoodbyeText, getConnectNotice } = require('./commands')
 const BOT_NAME = "RANA-X-VIP-BOT"
 const OWNER_NAME = "RANA"
 const OWNER = "8801636487523"
@@ -72,7 +64,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   let mem = Math.round(process.memoryUsage().heapUsed/1024/1024)
   let userName = sender ? sender.split('@')[0] : "User"
   let menuTxt = ""
-  try{ menuTxt = getMenuText(OWNER_NAME, OWNER, CHANNEL_LINK, { run:`${hh}h ${mm}m ${ss}s`, time, user:userName, mem }) }catch{ menuTxt = `RANA-X-VIP-BOT\nRUN: ${hh}h ${mm}m ${ss}s` }
+  try{ menuTxt = getMenuText(OWNER_NAME, OWNER, CHANNEL_LINK) }catch{ menuTxt = `RANA-X-VIP-BOT\nRUN: ${hh}h ${mm}m ${ss}s` }
   if(!CHANNEL_JID && typeof sock.newsletterMetadata === 'function'){ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch{} }
   let botDP = await getBotDP(sock); if(!botDP) botDP = await getBotThumbFast()
   let ctxInfo = { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: BOT_NAME, body: "Tap to View Channel 👆", thumbnail: botDP, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: true } }
@@ -81,7 +73,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg}) }
 }
-// ===== LOGIN - V29 HUBOHU =====
+// ===== LOGIN - V29 HUBOHU - HAT DEWA HOY NAI =====
 async function createBotSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
@@ -282,7 +274,6 @@ async function handleOneMessage(sock, m){
   if(cmd==='vv3' || cmd==='viewonce' || cmd==='vv'){ let q = m.message.extendedTextMessage?.contextInfo?.quotedMessage; let vm = q?.viewOnceMessageV2?.message || q?.viewOnceMessage?.message || m.message.viewOnceMessageV2?.message; if(!vm){ await sendV("Reply on ViewOnce message and type .vv3!"); return } try{ let im = vm.imageMessage || vm.videoMessage; let type = vm.imageMessage ? 'image' : 'video'; let stream = await downloadContentFromMessage(im, type); let buf=Buffer.concat([]); for await(let c of stream) buf=Buffer.concat([buf,c]); if(type==='image') await sock.sendMessage(from, { image: buf, caption: `ViewOnce Opened!\n${OWNER_NAME}` }, {quoted:m}); else await sock.sendMessage(from, { video: buf, caption: `ViewOnce Opened!\n${OWNER_NAME}` }, {quoted:m}) }catch(e){ await sendV("Failed to open ViewOnce!") } return }
   if(cmd==='song' || cmd==='play'){ if(!text){ await sendV("Give song name!\nEx: .song Ami Tomake Valobashi"); return } await sendV("Searching... *"+text+"*"); let found=false; for(let q of [text, text+" bangla song"]){ if(found) break; for(let api of ["https://saavn.dev/api/search/songs?query=","https://saavn.sumit.co/api/search/songs?query="]){ if(found) break; try{ let r = await axios.get(api+encodeURIComponent(q), {timeout:15000, headers:{'User-Agent':'Mozilla/5.0'}}); let list = r.data?.data?.results || r.data?.results || []; if(!list.length) continue; let s = list[0]; let dlArr = s.downloadUrl || s.download_url || []; if(typeof dlArr === 'string') dlArr = [{url: dlArr}]; let dl = dlArr.find(x=>x.quality==="320kbps") || dlArr.find(x=>x.quality==="160kbps") || dlArr[dlArr.length-1]; let url = dl?.url || dl?.link; if(!url) continue; let aud = await axios.get(url, {responseType:'arraybuffer', timeout:90000, headers:{'User-Agent':'Mozilla/5.0'}}); if(aud.data.byteLength < 100000) continue; await sock.sendMessage(from, { audio: Buffer.from(aud.data), mimetype:'audio/mpeg', fileName:(s.name||s.title||text)+".mp3" }, {quoted:m}); found = true }catch(e){ console.log("Saavn fail:", e.message) } } } if(!found){ await sendV(`Audio download failed:\n${text}\nhttps://www.youtube.com/results?search_query=${encodeURIComponent(text+" song")}`) } return }
   if(cmd==='del' || cmd==='delete'){ let q=qCtx; if(!q?.stanzaId){ await sendV("Reply on message to delete and type:\n.del"); return } try{ await sock.sendMessage(from,{delete:{remoteJid:from,fromMe:false,id:q.stanzaId,participant:q.participant}}); await sendV("Deleted!") }catch{ await sendV("Failed to delete! Make Bot Admin!") } return }
-  if(CATS && CATS[cmd]){ try{ let t = getCatMenu(cmd); await sendV(t); return }catch{} }
   if(ALL_CMDS.includes(cmd)){ await sendV(`.${cmd} - Try .menu\nOwner: ${OWNER_NAME}`); return }
 }
 console.log('Telegram OFF - WhatsApp Only Mode')
