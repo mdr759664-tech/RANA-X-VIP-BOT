@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V18 - NEW 100% LOGIN - SINGLE SOCKET =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V19 - AUTO ONLINE FIXED =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -67,12 +67,12 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt }, {quoted: msg}) }
 }
-// ===== V18 NEW LOGIN - SINGLE SOCKET - 100% =====
+// ===== V19 - SINGLE SOCKET + AUTO ONLINE =====
 async function createBotSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
   const version = await getLatestVersion()
-  const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: true, retryRequestOnTimeout: true, maxMsgRetryCount: 5, keepAliveIntervalMs: 25000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
+  const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: true, retryRequestOnTimeout: true, maxMsgRetryCount: 5, keepAliveIntervalMs: 15000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
   sock.ev.on('creds.update', saveCreds)
   let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false }
   sessions.set(numKey, sess)
@@ -85,19 +85,15 @@ async function getPairCode(raw){
   pairingLocks.set(raw, true)
   try{
     let sess = sessions.get(raw)
-    // ✅ ১টাই Socket - আগে থেকে Socket থাকলে ঐটাই ব্যবহার করবো, নতুন বানাবো না
     if(sess && sess.sock){
       if(sess.connected) throw new Error('Already CONNECTED!')
       if(!sess.sock.authState?.creds?.registered){
-        // Socket আছে, Bot Event ও লাগানো আছে - খালি কোড চাইবো
         let code = await sess.sock.requestPairingCode(raw)
         return code.replace(/-/g,'')
       }
     }
-    // নতুন Socket - এই Socket দিয়াই Bot চলবে
     let { sock, alreadyRegistered } = await createBotSocket(raw)
     if(alreadyRegistered) throw new Error('Already paired! Bot is connecting...')
-    // QR আসা পর্যন্ত অপেক্ষা - QR মানেই Socket রেডি
     await new Promise((resolve)=>{
       let done = false
       let timer = setTimeout(()=>{ if(!done){ done = true; resolve() } }, 12000)
@@ -108,7 +104,6 @@ async function getPairCode(raw){
       }
       sock.ev.on('connection.update', onUp)
     })
-    // ✅ কোড মাত্র ১ বার
     let code = await sock.requestPairingCode(raw)
     if(!code) throw new Error('WhatsApp ব্যস্ত, 20 সেকেন্ড পরে আবার চেষ্টা করো')
     return code.replace(/-/g,'')
@@ -118,7 +113,7 @@ app.get('/', (req,res) => {
   let html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>RANA-X-VIP-BOT</title>'
   html += '<style>*{font-family:sans-serif;box-sizing:border-box;margin:0;padding:0}body{background:#0a0a0a;color:white}.top{background:#ff8c00;padding:12px 15px;display:flex;align-items:center;justify-content:space-between;color:black}.card{background:#1a1a1a;margin:15px;border-radius:25px;padding:20px}.title{color:#ff8c00;font-weight:800;font-size:22px;text-align:center}.inputBox{background:#2a2a2a;border:2px solid #ff8c00;border-radius:18px;display:flex;padding:5px 12px;margin-top:15px}.inputBox input{border:0;outline:0;flex:1;padding:12px 5px;background:transparent;color:white}.inputBox select{border:0;background:#2a2a2a;color:#ff8c00;font-weight:700}.bigBtn{width:100%;background:linear-gradient(90deg,#ff8c00,#ff5500);color:white;border:0;padding:15px;border-radius:30px;font-weight:800;font-size:16px;margin-top:18px;cursor:pointer}.codeCard{background:#222;border:2px solid #ff8c00;border-radius:20px;padding:18px;margin-top:20px}.xBox{display:flex;gap:8px;justify-content:center;margin:12px 0}.x{width:38px;height:38px;border-radius:50%;border:2px solid #ff8c00;display:flex;align-items:center;justify-content:center;color:#ff8c00;font-weight:800;background:#000}.copyBtn{background:#ff8c00;color:black;border:none;padding:12px 25px;border-radius:25px;font-weight:800;cursor:pointer}</style></head><body>'
   html += '<div class="top"><span>👑</span><div><b>👑 RANA-X-VIP-BOT</b><br><small>'+ALL_CMDS.length+'+ Commands - '+sessions.size+' Connected - 24H Active</small></div><span>🔥</span></div>'
-  html += '<div class="card"><div class="title">👑 Pair Your Bot 👑</div><div style="text-align:center;font-size:13px;color:#aaa;margin-top:5px">RANA-X-VIP-BOT - 24H Active - New 100% Login</div>'
+  html += '<div class="card"><div class="title">👑 Pair Your Bot 👑</div><div style="text-align:center;font-size:13px;color:#aaa;margin-top:5px">RANA-X-VIP-BOT - 24H Active - Auto Online</div>'
   html += '<div style="display:flex;gap:8px;justify-content:center;margin:15px 0"><button style="background:#ff8c00;color:black;border:0;padding:9px 16px;border-radius:20px;font-weight:700">🔑 Pair Code</button><button style="background:#333;color:#ff8c00;border:0;padding:9px 16px;border-radius:20px" onclick="getQR()">⊞ QR Code</button></div>'
   html += '<input id="searchCountry" placeholder="🔍 Search Country..." style="width:100%;padding:10px;background:#2a2a2a;color:white;border:2px solid #ff8c00;border-radius:12px;margin-bottom:8px"><div class="inputBox"><select id="cc"></select><input id="num" placeholder="Ex: 1636487523"></div><button class="bigBtn" onclick="getPair()">✨ Get My Pair Code →</button>'
   html += '<div class="codeCard"><div style="font-weight:700">🔒 Your Pairing Code</div><div class="xBox" id="xbox"><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div></div><div style="text-align:center"><button class="copyBtn" onclick="copyCode()">📋 Copy Code</button><p id="copyMsg" style="display:none;color:#00ff00;font-weight:700">✅ Copied! Paste in WhatsApp</p></div><div id="qrbox" style="display:none;text-align:center"><img id="qrimg" style="width:220px;border-radius:15px;border:3px solid #ff8c00"></div></div></div>'
@@ -131,14 +126,13 @@ app.get('/qr', async (req,res) => { if(!qrData) return res.json({error:'no qr'})
 app.get('/reset', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(raw){ let sess = sessions.get(raw); if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) } noticeSentMap.delete(raw); try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}; try{ fs.rmSync('./sessions/__warm__', {recursive:true, force:true}) }catch{} } res.json({ok:true}) }catch(e){ res.json({ok:false, error:e.message}) } })
 app.get('/ping', (req,res)=> res.json({ok:true, time: Date.now(), connected: sessions.size, uptime: Date.now()-START_TIME}))
 app.get('/status', (req,res)=> res.json({connected: sessions.size, bots: [...sessions.keys()]}))
+app.get('/wakeup', async (req,res)=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; let s=sessions.get(f); if(!s || !s.connected) await startBot(f) } } res.json({ok:true, connected: sessions.size}) }catch(e){ res.json({ok:false, error:e.message}) } })
 async function startBot(number){
   let numKey = cleanNumber(number) || "default"
   let existing = sessions.get(numKey)
-  if(existing && existing.sock){
-    if(existing.connected) return existing
-    // ✅ একই Socket - নতুন বানাবো না, ঐটাই চালাবো
-    return existing
-  }
+  // ✅ FIXED - মরা Socket থাকলে ফেলে দিয়া নতুন বানাবো, মরা টা ফেরত দিবো না
+  if(existing && existing.sock && existing.connected) return existing
+  if(existing && existing.sock){ try{ existing.sock.end() }catch{}; sessions.delete(numKey) }
   await createBotSocket(numKey)
   return sessions.get(numKey)
 }
@@ -148,9 +142,10 @@ function attachBotEvents(sock, sess, numKey){
       if(connection==='close'){
         sess.connected = false; let r=lastDisconnect?.error?.output?.statusCode; console.log('DISCONNECT '+numKey+' code='+r)
         if(r === DisconnectReason.loggedOut || r === 401 || r === 403){ try{ fs.rmSync('./sessions/'+numKey, {recursive:true, force:true}) }catch{}; sessions.delete(numKey); noticeSentMap.delete(numKey); console.log('LOGGED OUT - Need new Pairing - '+numKey); return }
-        // ✅ Pair চলতেছে নাকি Bot চলতেছে - দুইটার জন্যই একই Reconnect
-        sess.retry = (sess.retry||0)+1; if(sess.retry > 5){ console.log('Too many retry, stopping - '+numKey); sessions.delete(numKey); return }
-        let delay = Math.min(5000 * sess.retry, 20000); console.log('RECONNECT in '+delay+'ms '+numKey); setTimeout(()=>{ if(!sessions.has(numKey)) return; sessions.delete(numKey); startBot(numKey) }, delay); return
+        // ✅ FIXED - ৫ বারের লিমিট বাদ, যতবার লাগে চেষ্টা করবে
+        sess.retry = (sess.retry||0)+1
+        let delay = Math.min(3000 * sess.retry, 15000); console.log('RECONNECT in '+delay+'ms '+numKey+' try='+sess.retry)
+        setTimeout(()=>{ if(!sessions.has(numKey)) return; sessions.delete(numKey); startBot(numKey) }, delay); return
       }
       if(connection==='open'){ sess.connected = true; sess.retry = 0; console.log('BOT CONNECTED: '+numKey); try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch(e){ console.log('Channel JID Fail:', e.message) }; let lastNotice = noticeSentMap.get(numKey) || 0; if(!sess.noticeSent && Date.now() - lastNotice > 600000){ sess.noticeSent = true; noticeSentMap.set(numKey, Date.now()); try{ let botDP2 = await getBotDP(sock); if(botDP2) await sock.sendMessage(OWNER+"@s.whatsapp.net", { image: botDP2, caption: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }); else await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }) }catch(e){ console.log('Connect Notice Fail:', e.message) } } }
     })
@@ -249,6 +244,9 @@ async function handleOneMessage(sock, m){
   if(ALL_CMDS.includes(cmd)){ await sendV(`.${cmd} - Try .menu\nOwner: ${OWNER_NAME}`); return }
 }
 console.log('Telegram OFF - WhatsApp Only Mode')
-setInterval(()=>{ try{ for(let [num, sess] of sessions){ if(sess && sess.sock && sess.connected){ sess.sock.sendPresenceUpdate('available').catch(()=>{}) } } }catch{} }, 60000)
+// ✅ V19 - 30 সেকেন্ড পর পর চেক করবে, বট অফলাইন থাকলে নিজে উঠাবে
+setInterval(()=>{ try{ for(let [num, sess] of sessions){ if(sess && sess.sock){ if(sess.connected){ sess.sock.sendPresenceUpdate('available').catch(()=>{}) } else { console.log('AUTO WAKEUP: '+num); sessions.delete(num); startBot(num) } } } }catch{} }, 30000)
+setInterval(()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; if(!sessions.has(f)) startBot(f) } } }catch{} }, 30000)
 setInterval(()=>{ console.log('RANA-X-VIP-BOT Alive - 24H - Connected: '+sessions.size) }, 600000)
-app.listen(process.env.PORT||3000, ()=>{ console.log('RANA-X-VIP-BOT running - '+ALL_CMDS.length+' Commands - 24H') })
+// ✅ V19 - সার্ভার চালু হইলেই বট উঠবে, Pair করা লাগবে না
+app.listen(process.env.PORT||3000, ()=>{ console.log('RANA-X-VIP-BOT running - '+ALL_CMDS.length+' Commands - 24H'); setTimeout(()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; console.log('AUTO START BOT: '+f); startBot(f) } } }catch(e){ console.log('AutoStart Err: '+e.message) } }, 1000) })
