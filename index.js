@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V22 - MATCHED WITH commands.js V21 =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V23 - LOGIN FIXED =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -19,8 +19,8 @@ process.on('uncaughtException', e=>console.log('Ignore: '+e.message))
 const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
-// ✅ NAME HIDE - Login same, sudhu RANA-X-VIP-BOT dekhabe
-const BROWSER = ["", "RANA-X-VIP-BOT", ""]
+// ✅ V23 LOGIN FIX - khali "" dile WhatsApp reject kore. Eta dile dekhabe: RANA-X-VIP-BOT (Ubuntu) - Chrome thakbe na
+const BROWSER = Browsers.ubuntu("RANA-X-VIP-BOT")
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
   if(_cachedVersion && Date.now() - _cachedAt < 3600000) return _cachedVersion
@@ -30,7 +30,6 @@ async function getLatestVersion(){
 let qrData = null, welcomeOn = true, goodbyeOn = true, recentOn = true, callRejectOn = true
 let recentCmds = [], recentMsgs = [], userBal = {}, userXp = {}
 const noticeSentMap = new Map()
-// ✅ SYNC WITH commands.js V21 - commands.js theke .recent / .callreject dile ekhane asbe
 if(globalThis.__recentOn === undefined) globalThis.__recentOn = true
 if(globalThis.__callReject === undefined) globalThis.__callReject = true
 globalThis.__setRecent = (v)=>{ recentOn = !!v; globalThis.__recentOn = !!v }
@@ -43,7 +42,6 @@ const adminCache = new Map()
 async function getSenderThumbFast(sock, sender){ if(thumbCache.has(sender)) return thumbCache.get(sender); thumbCache.set(sender, null); try{ let url = await sock.profilePictureUrl(sender, 'image'); let res = await axios.get(url, { responseType: 'arraybuffer', timeout: 3000 }); thumbCache.set(sender, Buffer.from(res.data)) }catch{}; return null }
 async function getBotThumbFast(){ if(botThumbCache.buf && Date.now() - botThumbCache.time < 600000) return botThumbCache.buf; try{ if(fs.existsSync("./bot.jpg")){ let b = fs.readFileSync("./bot.jpg"); botThumbCache.buf = b; botThumbCache.time = Date.now(); return b } }catch{}; try{ let res = await axios.get("https://picsum.photos/300", { responseType: 'arraybuffer', timeout: 3000 }); botThumbCache.buf = Buffer.from(res.data); botThumbCache.time = Date.now(); return botThumbCache.buf }catch{ return null } }
 async function getBotDP(sock){ try{ let botJid = sock.user?.id; if(!botJid) return null; let cleanJid = botJid.split(':')[0] + '@s.whatsapp.net'; if(botJid.includes('@')) cleanJid = botJid; let url = await sock.profilePictureUrl(cleanJid, 'image'); if(!url) return null; let r = await axios.get(url, { responseType: 'arraybuffer', timeout: 5000 }); if(r.data.byteLength < 5000) return null; return Buffer.from(r.data) }catch{ return null } }
-// ✅ RECENT FIX - commands.js er global + local 2tai dekhbe
 function reactFast(sock, from, m){ if(!recentOn) return null; if(globalThis.__recentOn === false) return null; if(m.key.fromMe) return RECENT_EMOJI[0]; let em = RECENT_EMOJI[Math.floor(Math.random()*RECENT_EMOJI.length)]; sock.sendMessage(from, { react: { text: em, key: m.key } }).catch(()=>{}); return em }
 function reactCommand(sock, from, m){ if(!recentOn && globalThis.__recentOn === false) return null; if(m.key.fromMe) return RECENT_EMOJI[0]; let em = RECENT_EMOJI[Math.floor(Math.random()*RECENT_EMOJI.length)]; sock.sendMessage(from, { react: { text: em, key: m.key } }).catch(()=>{}); return em }
 function cleanNumber(raw){ let c = (raw||"").replace(/[^0-9]/g,''); if(c.startsWith('00')) c = c.slice(2); if(c.startsWith('8800')) c = '880' + c.slice(4); if(c.length === 11 && c.startsWith('0')) c = '880' + c.slice(1); else if(c.length === 10 && c.startsWith('1')) c = '880' + c; return c }
@@ -74,7 +72,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt }, {quoted: msg}) }
 }
-// ===== V22 - LOGIN SAME - SINGLE SOCKET =====
+// ===== V23 - LOGIN FIXED - SINGLE SOCKET =====
 async function createBotSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
@@ -86,33 +84,34 @@ async function createBotSocket(numKey){
   attachBotEvents(sock, sess, numKey)
   return { sock, sess, alreadyRegistered: !!state.creds.registered }
 }
+// ✅ V23 - Pair age puran mora session felay dibo, tarpor 2 sec wait kore code dibo
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে...')
   pairingLocks.set(raw, true)
   try{
     let sess = sessions.get(raw)
-    if(sess && sess.sock){
-      if(sess.connected) throw new Error('Already CONNECTED!')
-      if(!sess.sock.authState?.creds?.registered){
-        let code = await sess.sock.requestPairingCode(raw)
-        return code.replace(/-/g,'')
-      }
+    if(sess && sess.sock && sess.connected) throw new Error('Already CONNECTED!')
+    // Jodi puran socket thake kintu registered na, oita fele notun banabo - nahole puran BROWSER er session e code jabe
+    if(sess && sess.sock && !sess.sock.authState?.creds?.registered){
+      try{ sess.sock.end() }catch{}
+      sessions.delete(raw)
+      sess = null
+    }
+    if(sess && sess.sock && !sess.sock.authState?.creds?.registered){
+      await new Promise(r=>setTimeout(r, 2000))
+      let code = await sess.sock.requestPairingCode(raw)
+      if(code) return code.replace(/-/g,'')
     }
     let { sock, alreadyRegistered } = await createBotSocket(raw)
     if(alreadyRegistered) throw new Error('Already paired! Bot is connecting...')
-    await new Promise((resolve)=>{
-      let done = false
-      let timer = setTimeout(()=>{ if(!done){ done = true; resolve() } }, 12000)
-      let onUp = (u)=>{
-        if(u.qr) qrData = u.qr
-        if(u.qr && !done){ done = true; clearTimeout(timer); try{ sock.ev.off('connection.update', onUp) }catch{}; resolve() }
-        if(u.connection==='open' && !done){ done = true; clearTimeout(timer); try{ sock.ev.off('connection.update', onUp) }catch{}; resolve() }
-      }
-      sock.ev.on('connection.update', onUp)
-    })
-    let code = await sock.requestPairingCode(raw)
-    if(!code) throw new Error('WhatsApp ব্যস্ত, 20 সেকেন্ড পরে আবার চেষ্টা করো')
+    // Socket WhatsApp er sathe connect howa porjonto wait - nahole code invalid hobe
+    await new Promise(r=>setTimeout(r, 2500))
+    let code = null
+    for(let i=0;i<2;i++){
+      try{ code = await sock.requestPairingCode(raw); if(code) break }catch(e){ console.log('Pair try fail:', e.message); await new Promise(r=>setTimeout(r, 2000)) }
+    }
+    if(!code) throw new Error('WhatsApp ব্যস্ত, 20 সেকেন্ড পরে আবার চেষ্টা করো - Age /reset dao')
     return code.replace(/-/g,'')
   } finally { pairingLocks.delete(raw) }
 }
@@ -154,7 +153,6 @@ function attachBotEvents(sock, sess, numKey){
       }
       if(connection==='open'){ sess.connected = true; sess.retry = 0; console.log('BOT CONNECTED: '+numKey); try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch(e){ console.log('Channel JID Fail:', e.message) }; let lastNotice = noticeSentMap.get(numKey) || 0; if(!sess.noticeSent && Date.now() - lastNotice > 600000){ sess.noticeSent = true; noticeSentMap.set(numKey, Date.now()); try{ let botDP2 = await getBotDP(sock); if(botDP2) await sock.sendMessage(OWNER+"@s.whatsapp.net", { image: botDP2, caption: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }); else await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }) }catch(e){ console.log('Connect Notice Fail:', e.message) } } }
     })
-    // ✅ CALL REJECT - V21 commands.js er sathe milano
     sock.ev.on('call', async (calls) => {
       if(callRejectOn === false || globalThis.__callReject === false) return
       for(let c of calls){
@@ -178,7 +176,6 @@ function attachBotEvents(sock, sess, numKey){
     })
     sock.ev.on('messages.upsert', ({messages}) => { for(const m of messages){ console.log('MSG GOT:', m.key.fromMe, m.key.remoteJid, (m.message?.conversation||m.message?.extendedTextMessage?.text||'').slice(0,50)); handleOneMessage(sock, m).catch(e=> console.log('Msg Err: '+e.message)) } })
 }
-// ===== commands.js V21 AGE, TARPOR index.js =====
 async function handleOneMessage(sock, m){
   if(!m.message) return
   const from=m.key.remoteJid; const isGroup = from.endsWith('@g.us')
@@ -214,7 +211,6 @@ async function handleOneMessage(sock, m){
   reactCommand(sock, from, m)
   const success = async (txt) => { let t = txt.startsWith("✅") || txt.startsWith("❌") ? txt : "✅ "+txt; return sock.sendMessage(from, vBoxWithThumb(senderThumb, t), {quoted:m}) }
   const needAdmin = async ()=>{ if(!isGroup){ await sendV("❌ Use in Group!"); return false } let a = await isAdminCheck(sock, from, sender); if(!a && !isOwnerNum(sender)){ await sendV("❌ Only Group Admin can use this!"); return false } return true }
-  // ✅ SABAR AGE commands.js V21 - true paile ar niche jabo na
   try{
     let ctx = { sock, from, m, cmd, text, sender, isGroup, qCtx, mentioned, getTarget, sendV, success, senderThumb, BOT_NAME, OWNER_NAME, OWNER, CHANNEL_LINK, CHANNEL_JID, needAdmin, userBal, userXp, downloadContentFromMessage, axios, body, args, command: cmd, reply: sendV, ownerNumber: OWNER, ownerName: OWNER_NAME, channelLink: CHANNEL_LINK, isOwner: isOwnerNum(sender), isAdmin: await isAdminCheck(sock, from, sender).catch(()=>false), groupName: isGroup ? (await getGroupMetaCached(sock, from))?.subject : "Inbox", participants: isGroup ? (await getGroupMetaCached(sock, from))?.participants : [] }
     let done = null
