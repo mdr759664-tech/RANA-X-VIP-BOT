@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V18 FIXED - LOGIN WORKING =====
+// ===== RANA-X-VIP-BOT - index.js - V24 FILE + V18 LOGIN SYSTEM HUBOHU =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -8,7 +8,7 @@ const axios = require('axios')
 const { CATS, ALL_CMDS, getMenuText, getCatMenu, EMOJIS, handleCommand, getWelcomeText, getGoodbyeText, getConnectNotice } = require('./commands')
 const BOT_NAME = "RANA-X-VIP-BOT"
 const OWNER_NAME = "RANA"
-const OWNER = "8801636487523"
+const OWNER = "8801755383615"
 const PROFILE_PIC_URL = "https://picsum.photos/300"
 const CHANNEL_LINK = "https://whatsapp.com/channel/0029VbDF4POH5JLyfJOmwZ3B"
 const CHANNEL_INVITE = "0029VbDF4POH5JLyfJOmwZ3B"
@@ -19,8 +19,6 @@ process.on('uncaughtException', e=>console.log('Ignore: '+e.message))
 const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
-const pairingCodeTime = new Map() // ✅ FIX 1 - code dewar time, 3 min restart bondho
-const pairingInProgress = new Set() // ✅ FIX 1
 const BROWSER = Browsers.ubuntu("Chrome")
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
@@ -28,9 +26,13 @@ async function getLatestVersion(){
   try{ const r = await fetchLatestBaileysVersion(); if(r && r.version){ _cachedVersion = r.version; _cachedAt = Date.now(); return r.version } }catch{}
   return _cachedVersion || [2, 3000, 1056109635]
 }
-let qrData = null, welcomeOn = true, goodbyeOn = true, recentOn = true
+let qrData = null, welcomeOn = true, goodbyeOn = true, recentOn = true, callRejectOn = true
 let recentCmds = [], recentMsgs = [], userBal = {}, userXp = {}
 const noticeSentMap = new Map()
+if(globalThis.__recentOn === undefined) globalThis.__recentOn = true
+if(globalThis.__callReject === undefined) globalThis.__callReject = true
+globalThis.__setRecent = (v)=>{ recentOn = !!v; globalThis.__recentOn = !!v }
+globalThis.__setCallReject = (v)=>{ callRejectOn = !!v; globalThis.__callReject = !!v }
 const RECENT_EMOJI = ["🌲","⭐","🍒","🕊️","🔥","💜","✨","🌸","🎉","💎","👑","⚡","🎯","💖","🦋","🌟","😍","💫","🍓","🐦","🌹","❤️","😎","🥰","😂","🤣","🖤","💙","💚","🥳","😏"]
 const thumbCache = new Map()
 const botThumbCache = { buf: null, time: 0 }
@@ -39,10 +41,9 @@ const adminCache = new Map()
 async function getSenderThumbFast(sock, sender){ if(thumbCache.has(sender)) return thumbCache.get(sender); thumbCache.set(sender, null); try{ let url = await sock.profilePictureUrl(sender, 'image'); let res = await axios.get(url, { responseType: 'arraybuffer', timeout: 3000 }); thumbCache.set(sender, Buffer.from(res.data)) }catch{}; return null }
 async function getBotThumbFast(){ if(botThumbCache.buf && Date.now() - botThumbCache.time < 600000) return botThumbCache.buf; try{ if(fs.existsSync("./bot.jpg")){ let b = fs.readFileSync("./bot.jpg"); botThumbCache.buf = b; botThumbCache.time = Date.now(); return b } }catch{}; try{ let res = await axios.get("https://picsum.photos/300", { responseType: 'arraybuffer', timeout: 3000 }); botThumbCache.buf = Buffer.from(res.data); botThumbCache.time = Date.now(); return botThumbCache.buf }catch{ return null } }
 async function getBotDP(sock){ try{ let botJid = sock.user?.id; if(!botJid) return null; let cleanJid = botJid.split(':')[0] + '@s.whatsapp.net'; if(botJid.includes('@')) cleanJid = botJid; let url = await sock.profilePictureUrl(cleanJid, 'image'); if(!url) return null; let r = await axios.get(url, { responseType: 'arraybuffer', timeout: 5000 }); if(r.data.byteLength < 5000) return null; return Buffer.from(r.data) }catch{ return null } }
-function reactFast(sock, from, m){ if(!recentOn) return null; if(m.key.fromMe) return RECENT_EMOJI[0]; let em = RECENT_EMOJI[Math.floor(Math.random()*RECENT_EMOJI.length)]; sock.sendMessage(from, { react: { text: em, key: m.key } }).catch(()=>{}); return em }
-function reactCommand(sock, from, m){ if(m.key.fromMe) return RECENT_EMOJI[0]; let em = RECENT_EMOJI[Math.floor(Math.random()*RECENT_EMOJI.length)]; sock.sendMessage(from, { react: { text: em, key: m.key } }).catch(()=>{}); return em }
+function reactFast(sock, from, m){ if(!recentOn) return null; if(globalThis.__recentOn === false) return null; if(m.key.fromMe) return RECENT_EMOJI[0]; let em = RECENT_EMOJI[Math.floor(Math.random()*RECENT_EMOJI.length)]; sock.sendMessage(from, { react: { text: em, key: m.key } }).catch(()=>{}); return em }
+function reactCommand(sock, from, m){ if(!recentOn && globalThis.__recentOn === false) return null; if(m.key.fromMe) return RECENT_EMOJI[0]; let em = RECENT_EMOJI[Math.floor(Math.random()*RECENT_EMOJI.length)]; sock.sendMessage(from, { react: { text: em, key: m.key } }).catch(()=>{}); return em }
 function cleanNumber(raw){ let c = (raw||"").replace(/[^0-9]/g,''); if(c.startsWith('00')) c = c.slice(2); if(c.startsWith('8800')) c = '880' + c.slice(4); if(c.length === 11 && c.startsWith('0')) c = '880' + c.slice(1); else if(c.length === 10 && c.startsWith('1')) c = '880' + c; return c }
-function isRegistered(numKey){ try{ let j = JSON.parse(fs.readFileSync('./sessions/'+numKey+'/creds.json','utf8')); return !!j.registered }catch{ return false } }
 async function getGroupMetaCached(sock, gid){ let c = groupMetaCache.get(gid); if(c && Date.now() - c.time < 30000) return c.data; try{ let meta = await sock.groupMetadata(gid); groupMetaCache.set(gid, { data: meta, time: Date.now() }); return meta }catch{ return c?.data || null } }
 let DB = { groups:{}, warns:{} }
 try{ if(fs.existsSync('./ultra_db.json')) DB = JSON.parse(fs.readFileSync('./ultra_db.json')) }catch{}
@@ -70,13 +71,12 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt }, {quoted: msg}) }
 }
-// ===== V18 FIXED - SINGLE SOCKET =====
+// ===== V18 LOGIN SYSTEM - HUBOHU - KICCHU BODLANO HOY NAI =====
 async function createBotSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
   const version = await getLatestVersion()
-  // ✅ FIX - markOnlineOnConnect false, timeout 120s - login halka
-  const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: false, retryRequestOnTimeout: true, maxMsgRetryCount: 3, keepAliveIntervalMs: 25000, connectTimeoutMs: 120000, defaultQueryTimeoutMs: 120000, getMessage: async ()=> undefined })
+  const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: true, retryRequestOnTimeout: true, maxMsgRetryCount: 5, keepAliveIntervalMs: 25000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
   sock.ev.on('creds.update', saveCreds)
   let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false }
   sessions.set(numKey, sess)
@@ -87,21 +87,17 @@ async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে...')
   pairingLocks.set(raw, true)
-  pairingInProgress.add(raw)
   try{
     let sess = sessions.get(raw)
-    if(sess && sess.connected) throw new Error('Already CONNECTED!')
-    if(isRegistered(raw)) throw new Error('Already paired! Bot is connecting... /reset dao')
-    // ✅ ১টাই Socket - আগে থেকে Socket থাকলে ঐটাই ব্যবহার করবো, নতুন বানাবো না
     if(sess && sess.sock){
-      let code = await sess.sock.requestPairingCode(raw)
-      pairingCodeTime.set(raw, Date.now())
-      return code.replace(/-/g,'')
+      if(sess.connected) throw new Error('Already CONNECTED!')
+      if(!sess.sock.authState?.creds?.registered){
+        let code = await sess.sock.requestPairingCode(raw)
+        return code.replace(/-/g,'')
+      }
     }
-    // নতুন Socket - এই Socket দিয়াই Bot চলবে
     let { sock, alreadyRegistered } = await createBotSocket(raw)
-    if(alreadyRegistered) throw new Error('Already paired! Bot is connecting... /reset dao')
-    // QR আসা পর্যন্ত অপেক্ষা - QR মানেই Socket রেডি
+    if(alreadyRegistered) throw new Error('Already paired! Bot is connecting...')
     await new Promise((resolve)=>{
       let done = false
       let timer = setTimeout(()=>{ if(!done){ done = true; resolve() } }, 12000)
@@ -114,19 +110,14 @@ async function getPairCode(raw){
     })
     let code = await sock.requestPairingCode(raw)
     if(!code) throw new Error('WhatsApp ব্যস্ত, 20 সেকেন্ড পরে আবার চেষ্টা করো')
-    pairingCodeTime.set(raw, Date.now())
     return code.replace(/-/g,'')
-  } finally {
-    pairingLocks.delete(raw)
-    // ✅ FIX - pairingInProgress ekhane muchbo na, 3 min por auto clear
-    setTimeout(()=>{ pairingInProgress.delete(raw) }, 180000)
-  }
+  } finally { pairingLocks.delete(raw) }
 }
 app.get('/', (req,res) => {
   let html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>RANA-X-VIP-BOT</title>'
   html += '<style>*{font-family:sans-serif;box-sizing:border-box;margin:0;padding:0}body{background:#0a0a0a;color:white}.top{background:#ff8c00;padding:12px 15px;display:flex;align-items:center;justify-content:space-between;color:black}.card{background:#1a1a1a;margin:15px;border-radius:25px;padding:20px}.title{color:#ff8c00;font-weight:800;font-size:22px;text-align:center}.inputBox{background:#2a2a2a;border:2px solid #ff8c00;border-radius:18px;display:flex;padding:5px 12px;margin-top:15px}.inputBox input{border:0;outline:0;flex:1;padding:12px 5px;background:transparent;color:white}.inputBox select{border:0;background:#2a2a2a;color:#ff8c00;font-weight:700}.bigBtn{width:100%;background:linear-gradient(90deg,#ff8c00,#ff5500);color:white;border:0;padding:15px;border-radius:30px;font-weight:800;font-size:16px;margin-top:18px;cursor:pointer}.codeCard{background:#222;border:2px solid #ff8c00;border-radius:20px;padding:18px;margin-top:20px}.xBox{display:flex;gap:8px;justify-content:center;margin:12px 0}.x{width:38px;height:38px;border-radius:50%;border:2px solid #ff8c00;display:flex;align-items:center;justify-content:center;color:#ff8c00;font-weight:800;background:#000}.copyBtn{background:#ff8c00;color:black;border:none;padding:12px 25px;border-radius:25px;font-weight:800;cursor:pointer}</style></head><body>'
   html += '<div class="top"><span>👑</span><div><b>👑 RANA-X-VIP-BOT</b><br><small>'+ALL_CMDS.length+'+ Commands - '+sessions.size+' Connected - 24H Active</small></div><span>🔥</span></div>'
-  html += '<div class="card"><div class="title">👑 Pair Your Bot 👑</div><div style="text-align:center;font-size:13px;color:#aaa;margin-top:5px">RANA-X-VIP-BOT - 24H Active - New 100% Login</div>'
+  html += '<div class="card"><div class="title">👑 Pair Your Bot 👑</div><div style="text-align:center;font-size:13px;color:#aaa;margin-top:5px">RANA-X-VIP-BOT - 24H Active - Auto Online</div>'
   html += '<div style="display:flex;gap:8px;justify-content:center;margin:15px 0"><button style="background:#ff8c00;color:black;border:0;padding:9px 16px;border-radius:20px;font-weight:700">🔑 Pair Code</button><button style="background:#333;color:#ff8c00;border:0;padding:9px 16px;border-radius:20px" onclick="getQR()">⊞ QR Code</button></div>'
   html += '<input id="searchCountry" placeholder="🔍 Search Country..." style="width:100%;padding:10px;background:#2a2a2a;color:white;border:2px solid #ff8c00;border-radius:12px;margin-bottom:8px"><div class="inputBox"><select id="cc"></select><input id="num" placeholder="Ex: 1636487523"></div><button class="bigBtn" onclick="getPair()">✨ Get My Pair Code →</button>'
   html += '<div class="codeCard"><div style="font-weight:700">🔒 Your Pairing Code</div><div class="xBox" id="xbox"><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div></div><div style="text-align:center"><button class="copyBtn" onclick="copyCode()">📋 Copy Code</button><p id="copyMsg" style="display:none;color:#00ff00;font-weight:700">✅ Copied! Paste in WhatsApp</p></div><div id="qrbox" style="display:none;text-align:center"><img id="qrimg" style="width:220px;border-radius:15px;border:3px solid #ff8c00"></div></div></div>'
@@ -136,9 +127,10 @@ app.get('/', (req,res) => {
 })
 app.get('/pair', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(!raw || raw.length < 8) return res.json({error:'Give correct number!'}); let code = await getPairCode(raw); res.json({code}) }catch(e){ res.json({error:e.message}) } })
 app.get('/qr', async (req,res) => { if(!qrData) return res.json({error:'no qr'}); let img=await QRCode.toDataURL(qrData); res.json({qr:img}) })
-app.get('/reset', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(raw){ let sess = sessions.get(raw); if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) } noticeSentMap.delete(raw); pairingInProgress.delete(raw); pairingCodeTime.delete(raw); try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}; try{ fs.rmSync('./sessions/__warm__', {recursive:true, force:true}) }catch{} } res.json({ok:true}) }catch(e){ res.json({ok:false, error:e.message}) } })
-app.get('/ping', (req,res)=> res.json({ok:true, time: Date.now(), connected: sessions.size, uptime: Date.now()-START_TIME}))
+app.get('/reset', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(raw){ let sess = sessions.get(raw); if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) } noticeSentMap.delete(raw); try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}; try{ fs.rmSync('./sessions/__warm__', {recursive:true, force:true}) }catch{} } res.json({ok:true}) }catch(e){ res.json({ok:false, error:e.message}) } })
+app.get('/ping', (req,res)=> res.json({ok:true, time: Date.now(), connected: sessions.size, uptime: Date.now()-START_TIME, recent: globalThis.__recentOn, callReject: globalThis.__callReject}))
 app.get('/status', (req,res)=> res.json({connected: sessions.size, bots: [...sessions.keys()]}))
+app.get('/wakeup', async (req,res)=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; let s=sessions.get(f); if(!s || !s.connected){ let st=null; try{ st=fs.readFileSync('./sessions/'+f+'/creds.json','utf8'); st=JSON.parse(st) }catch{}; if(st && st.registered) await startBot(f) } } } res.json({ok:true, connected: sessions.size}) }catch(e){ res.json({ok:false, error:e.message}) } })
 async function startBot(number){
   let numKey = cleanNumber(number) || "default"
   let existing = sessions.get(numKey)
@@ -154,20 +146,19 @@ function attachBotEvents(sock, sess, numKey){
       const { connection, lastDisconnect, qr } = u; if(qr){ sess.qr = qr; qrData = qr }
       if(connection==='close'){
         sess.connected = false; let r=lastDisconnect?.error?.output?.statusCode; console.log('DISCONNECT '+numKey+' code='+r)
-        if(r === DisconnectReason.loggedOut || r === 401 || r === 403){ try{ fs.rmSync('./sessions/'+numKey, {recursive:true, force:true}) }catch{}; sessions.delete(numKey); noticeSentMap.delete(numKey); pairingInProgress.delete(numKey); pairingCodeTime.delete(numKey); console.log('LOGGED OUT - Need new Pairing - '+numKey); return }
-        // ✅ FIX 2 - Pairing / Logging in cholle restart korbo NA - eitai atkanor karon
-        if(pairingInProgress.has(numKey)) return
-        if(pairingCodeTime.has(numKey) && Date.now()-pairingCodeTime.get(numKey) < 180000){ console.log('Pairing login cholche, restart korbo na - '+numKey); return }
+        if(r === DisconnectReason.loggedOut || r === 401 || r === 403){ try{ fs.rmSync('./sessions/'+numKey, {recursive:true, force:true}) }catch{}; sessions.delete(numKey); noticeSentMap.delete(numKey); console.log('LOGGED OUT - Need new Pairing - '+numKey); return }
         sess.retry = (sess.retry||0)+1; if(sess.retry > 5){ console.log('Too many retry, stopping - '+numKey); sessions.delete(numKey); return }
-        let delay = Math.min(5000 * sess.retry, 20000); console.log('RECONNECT in '+delay+'ms '+numKey); setTimeout(()=>{ if(!sessions.has(numKey)) return; if(pairingInProgress.has(numKey)) return; if(pairingCodeTime.has(numKey) && Date.now()-pairingCodeTime.get(numKey) < 180000) return; sessions.delete(numKey); startBot(numKey) }, delay); return
+        let delay = Math.min(5000 * sess.retry, 20000); console.log('RECONNECT in '+delay+'ms '+numKey); setTimeout(()=>{ if(!sessions.has(numKey)) return; sessions.delete(numKey); startBot(numKey) }, delay); return
       }
-      if(connection==='open'){
-        sess.connected = true; sess.retry = 0; pairingInProgress.delete(numKey); pairingCodeTime.delete(numKey); console.log('BOT CONNECTED: '+numKey)
-        // ✅ FIX 2 - open hoile sathe sathe vari kaj na, 20 sec pore halka kore
-        setTimeout(async()=>{
-          try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch(e){ console.log('Channel JID Fail:', e.message) }
-          try{ let lastNotice = noticeSentMap.get(numKey) || 0; if(!sess.noticeSent && Date.now() - lastNotice > 600000){ sess.noticeSent = true; noticeSentMap.set(numKey, Date.now()); await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice(OWNER_NAME, OWNER) }) } }catch(e){ console.log('Connect Notice Fail:', e.message) }
-        }, 20000)
+      if(connection==='open'){ sess.connected = true; sess.retry = 0; console.log('BOT CONNECTED: '+numKey); try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch(e){ console.log('Channel JID Fail:', e.message) }; let lastNotice = noticeSentMap.get(numKey) || 0; if(!sess.noticeSent && Date.now() - lastNotice > 600000){ sess.noticeSent = true; noticeSentMap.set(numKey, Date.now()); try{ let botDP2 = await getBotDP(sock); if(botDP2) await sock.sendMessage(OWNER+"@s.whatsapp.net", { image: botDP2, caption: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }); else await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }) }catch(e){ console.log('Connect Notice Fail:', e.message) } } }
+    })
+    sock.ev.on('call', async (calls) => {
+      if(callRejectOn === false || globalThis.__callReject === false) return
+      for(let c of calls){
+        if(c.status === 'offer'){
+          try{ await sock.rejectCall(c.id, c.from) }catch(e){ console.log('Reject Fail:', e.message) }
+          try{ await sock.sendMessage(c.from, { text: `❌ Call Rejected!\n\n${BOT_NAME} এ কল দেওয়া নিষেধ! ❌\nমেসেজে কথা বলো।\n\n👑 RANA-X-VIP` }) }catch{}
+        }
       }
     })
     sock.ev.on('group-participants.update', async (anu) => {
@@ -182,7 +173,7 @@ function attachBotEvents(sock, sess, numKey){
         }
       }catch(e){ console.log('Welcome Err:'+e.message) }
     })
-    sock.ev.on('messages.upsert', ({messages}) => { for(const m of messages){ handleOneMessage(sock, m).catch(e=> console.log('Msg Err: '+e.message)) } })
+    sock.ev.on('messages.upsert', ({messages}) => { for(const m of messages){ console.log('MSG GOT:', m.key.fromMe, m.key.remoteJid, (m.message?.conversation||m.message?.extendedTextMessage?.text||'').slice(0,50)); handleOneMessage(sock, m).catch(e=> console.log('Msg Err: '+e.message)) } })
 }
 async function handleOneMessage(sock, m){
   if(!m.message) return
@@ -190,7 +181,6 @@ async function handleOneMessage(sock, m){
   const sender = m.key.participant || m.participant || (m.key.fromMe ? OWNER+"@s.whatsapp.net" : from)
   const body=m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || m.message.videoMessage?.caption || m.message.buttonsResponseMessage?.selectedButtonId || m.message.templateButtonReplyMessage?.selectedId || ""
   const qCtx = m.message.extendedTextMessage?.contextInfo; const mentioned = qCtx?.mentionedJid || []
-  let em = null; if(body && !body.startsWith('.')){ em = reactFast(sock, from, m) }
   let senderThumb = thumbCache.get(sender) || null; if(!thumbCache.has(sender)) getSenderThumbFast(sock, sender)
   const sendV = async (txt) => sock.sendMessage(from, vBoxWithThumb(senderThumb, txt), {quoted:m})
   const getTarget = () => mentioned[0] || (qCtx?.participant) || null
@@ -213,13 +203,19 @@ async function handleOneMessage(sock, m){
       }
     }
     if(!body.startsWith('.') && m.message.stickerMessage) return
-    if(!body.startsWith('.')) return
+    if(!body.startsWith('.')){ if(body) reactFast(sock, from, m); return }
   }
-  if(!body.startsWith('.')) return
+  if(!body.startsWith('.')){ if(body) reactFast(sock, from, m); return }
   const args = body.slice(1).trim().split(/ +/); const cmd=args[0].toLowerCase(); const text = args.slice(1).join(' ')
   reactCommand(sock, from, m)
   const success = async (txt) => { let t = txt.startsWith("✅") || txt.startsWith("❌") ? txt : "✅ "+txt; return sock.sendMessage(from, vBoxWithThumb(senderThumb, t), {quoted:m}) }
   const needAdmin = async ()=>{ if(!isGroup){ await sendV("❌ Use in Group!"); return false } let a = await isAdminCheck(sock, from, sender); if(!a && !isOwnerNum(sender)){ await sendV("❌ Only Group Admin can use this!"); return false } return true }
+  try{
+    let ctx = { sock, from, m, cmd, text, sender, isGroup, qCtx, mentioned, getTarget, sendV, success, senderThumb, BOT_NAME, OWNER_NAME, OWNER, CHANNEL_LINK, CHANNEL_JID, needAdmin, userBal, userXp, downloadContentFromMessage, axios, body, args, command: cmd, reply: sendV, ownerNumber: OWNER, ownerName: OWNER_NAME, channelLink: CHANNEL_LINK, isOwner: isOwnerNum(sender), isAdmin: await isAdminCheck(sock, from, sender).catch(()=>false), groupName: isGroup ? (await getGroupMetaCached(sock, from))?.subject : "Inbox", participants: isGroup ? (await getGroupMetaCached(sock, from))?.participants : [] }
+    let done = null
+    try{ done = await handleCommand(sock, m, ctx) }catch(e){ console.log("handleCommand err:", e.message) }
+    if(done === true) return
+  }catch(e){ console.log("handleCommand err2:", e.message) }
   if(cmd==='antilink'){ if(!await needAdmin()) return; if(text==='on'||text==='warn'){ gSet(from).antilink=true; gSet(from).antilinkMode='warn'; saveDB(); await sendV("✅ AntiLink mode: WARN"); return } if(text==='kick'){ gSet(from).antilink=true; gSet(from).antilinkMode='kick'; saveDB(); await sendV("✅ AntiLink mode: KICK"); return } if(text==='off'){ gSet(from).antilink=false; saveDB(); await sendV("❌ AntiLink OFF"); return } await sendV(gSet(from).antilink?`✅ AntiLink mode: ${gSet(from).antilinkMode?.toUpperCase()||'WARN'}`:"❌ AntiLink OFF"); return }
   if(cmd==='antimention'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antimention=true; saveDB(); await sendV("antimention on"); return } if(text==='off'){ gSet(from).antimention=false; saveDB(); await sendV("antimention off"); return } await sendV(gSet(from).antimention?"antimention on":"antimention off"); return }
   if(cmd==='antibot'){ if(!await needAdmin()) return; if(text==='on'||text==='kick'){ gSet(from).antibot=true; saveDB(); await sendV("✅ AntiBot has been enabled"); return } if(text==='off'){ gSet(from).antibot=false; saveDB(); await sendV("❌ AntiBot OFF"); return } await sendV(gSet(from).antibot?"✅ AntiBot has been enabled":"❌ AntiBot OFF"); return }
@@ -255,12 +251,6 @@ async function handleOneMessage(sock, m){
   if(cmd==='vv3' || cmd==='viewonce' || cmd==='vv'){ let q = m.message.extendedTextMessage?.contextInfo?.quotedMessage; let vm = q?.viewOnceMessageV2?.message || q?.viewOnceMessage?.message || m.message.viewOnceMessageV2?.message; if(!vm){ await sendV("Reply on ViewOnce message and type .vv3!"); return } try{ let im = vm.imageMessage || vm.videoMessage; let type = vm.imageMessage ? 'image' : 'video'; let stream = await downloadContentFromMessage(im, type); let buf=Buffer.concat([]); for await(let c of stream) buf=Buffer.concat([buf,c]); if(type==='image') await sock.sendMessage(from, { image: buf, caption: `ViewOnce Opened!\n${OWNER_NAME}` }, {quoted:m}); else await sock.sendMessage(from, { video: buf, caption: `ViewOnce Opened!\n${OWNER_NAME}` }, {quoted:m}) }catch(e){ await sendV("Failed to open ViewOnce!") } return }
   if(cmd==='song' || cmd==='play'){ if(!text){ await sendV("Give song name!\nEx: .song Ami Tomake Valobashi"); return } await sendV("Searching... *"+text+"*"); let found=false; for(let q of [text, text+" bangla song"]){ if(found) break; for(let api of ["https://saavn.dev/api/search/songs?query=","https://saavn.sumit.co/api/search/songs?query="]){ if(found) break; try{ let r = await axios.get(api+encodeURIComponent(q), {timeout:15000, headers:{'User-Agent':'Mozilla/5.0'}}); let list = r.data?.data?.results || r.data?.results || []; if(!list.length) continue; let s = list[0]; let dlArr = s.downloadUrl || s.download_url || []; if(typeof dlArr === 'string') dlArr = [{url: dlArr}]; let dl = dlArr.find(x=>x.quality==="320kbps") || dlArr.find(x=>x.quality==="160kbps") || dlArr[dlArr.length-1]; let url = dl?.url || dl?.link; if(!url) continue; let aud = await axios.get(url, {responseType:'arraybuffer', timeout:90000, headers:{'User-Agent':'Mozilla/5.0'}}); if(aud.data.byteLength < 100000) continue; await sock.sendMessage(from, { audio: Buffer.from(aud.data), mimetype:'audio/mpeg', fileName:(s.name||s.title||text)+".mp3" }, {quoted:m}); found = true }catch(e){ console.log("Saavn fail:", e.message) } } } if(!found){ await sendV(`Audio download failed:\n${text}\nhttps://www.youtube.com/results?search_query=${encodeURIComponent(text+" song")}`) } return }
   if(cmd==='del' || cmd==='delete'){ let q=qCtx; if(!q?.stanzaId){ await sendV("Reply on message to delete and type:\n.del"); return } try{ await sock.sendMessage(from,{delete:{remoteJid:from,fromMe:false,id:q.stanzaId,participant:q.participant}}); await sendV("Deleted!") }catch{ await sendV("Failed to delete! Make Bot Admin!") } return }
-  try{
-    let ctx = { sock, from, m, cmd, text, sender, isGroup, qCtx, mentioned, getTarget, sendV, success, senderThumb, BOT_NAME, OWNER_NAME, OWNER, CHANNEL_LINK, CHANNEL_JID, needAdmin, userBal, userXp, downloadContentFromMessage, axios, body, args, command: cmd, reply: sendV, ownerNumber: OWNER, ownerName: OWNER_NAME, channelLink: CHANNEL_LINK, isOwner: isOwnerNum(sender), isAdmin: await isAdminCheck(sock, from, sender).catch(()=>false), groupName: isGroup ? (await getGroupMetaCached(sock, from))?.subject : "Inbox", participants: isGroup ? (await getGroupMetaCached(sock, from))?.participants : [] }
-    let done = null
-    try{ done = await handleCommand(sock, m, ctx) }catch(e){ console.log("handleCommand err:", e.message) }
-    if(done) return
-  }catch(e){ console.log("handleCommand err2:", e.message) }
   if(CATS && CATS[cmd]){ try{ let t = getCatMenu(cmd); await sendV(t); return }catch{} }
   if(ALL_CMDS.includes(cmd)){ await sendV(`.${cmd} - Try .menu\nOwner: ${OWNER_NAME}`); return }
 }
