@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V14 - OTHER BOT LOGIN SYSTEM =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V15 FAST LOGIN =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -21,14 +21,14 @@ const sessions = new Map()
 const pairingLocks = new Map()
 const pairingInProgress = new Map()
 const pairingSockets = new Map()
-// ✅ V14 - OTHER BOT SYSTEM - Browsers.ubuntu
 const BROWSER = Browsers.ubuntu("Chrome")
+// ✅ FAST - Version Cache, প্রতিবার টানবো না
+let _cachedVersion = null
 async function getLatestVersion(){
-  try{
-    const r = await fetchLatestBaileysVersion()
-    if(r && r.version) return r.version
-  }catch{}
-  return [2, 3000, 1056109635]
+  if(_cachedVersion) return _cachedVersion
+  try{ const r = await fetchLatestBaileysVersion(); if(r && r.version){ _cachedVersion = r.version; return r.version } }catch{}
+  _cachedVersion = [2, 3000, 1056109635]
+  return _cachedVersion
 }
 let qrData = null, welcomeOn = true, goodbyeOn = true, recentOn = true
 let recentCmds = [], recentMsgs = [], userBal = {}, userXp = {}
@@ -71,59 +71,45 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt }, {quoted: msg}) }
 }
-
-// ===== LOGIN V14 - OTHER BOT SYSTEM - SINGLE SOCKET =====
+// ===== LOGIN V15 FAST - QR এর জন্য 35 সেকেন্ড বসবো না, 1.5 সেকেন্ডে কোড =====
 async function getPairCode(raw){
   raw = cleanNumber(raw)
-  if(pairingLocks.get(raw)) throw new Error('Please wait, Pair is running... Try again after 5 sec')
+  if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে... 5 সেকেন্ড পরে আবার চেষ্টা করো')
   pairingLocks.set(raw, true)
   pairingInProgress.set(raw, Date.now())
   try{
-    // ✅ পুরান Pair Socket থাকলে ঐটাই reuse করবো - নতুন বানাইয়া আগেরটা মারবো না
     let existingPair = pairingSockets.get(raw)
     if(existingPair && !existingPair.authState?.creds?.registered){
       try{ let code = await existingPair.requestPairingCode(raw); return code.replace(/-/g,'') }catch{}
     }
-    // ❌ Session ডিলিট করা বাদ - অন্য বট ডিলিট করে না
     if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
     const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+raw)
     if(state.creds.registered){
-      // Already registered - সরাসরি Bot চালাও
       pairingInProgress.delete(raw)
       setTimeout(()=> startBot(raw), 500)
       throw new Error('Already paired! Bot is connecting...')
     }
     const version = await getLatestVersion()
-    const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: false, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
+    const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: false, connectTimeoutMs: 20000, defaultQueryTimeoutMs: 20000, getMessage: async ()=> undefined })
     pairingSockets.set(raw, sock)
     sock.ev.on('creds.update', saveCreds)
-    // ✅ QR আসার পর Code - অন্য বটের নিয়ম
-    let code = await new Promise((resolve, reject)=>{
-      let done = false
-      let timer = setTimeout(()=>{ if(!done) reject(new Error('WhatsApp busy, try again after 20 sec')) }, 35000)
-      sock.ev.on('connection.update', async (u) => {
-        if(u.qr) qrData = u.qr
-        if(u.qr && !done){
-          done = true
-          clearTimeout(timer)
-          try{ let c = await sock.requestPairingCode(raw); resolve(c) }catch(e){ reject(e) }
-        }
-        if(u.connection === 'open'){
-          console.log('PAIR SUCCESS - CONNECTED: '+raw)
-          pairingInProgress.delete(raw)
-          pairingSockets.delete(raw)
-          // ✅ একই Socket দিয়াই Bot চালাও - ২য় Socket বানাইস না
-          setTimeout(()=> startBot(raw), 500)
-        }
-      })
+    sock.ev.on('connection.update', (u)=>{
+      if(u.qr) qrData = u.qr
+      if(u.connection === 'open'){
+        console.log('PAIR SUCCESS - CONNECTED: '+raw)
+        pairingInProgress.delete(raw)
+        pairingSockets.delete(raw)
+        setTimeout(()=> startBot(raw), 500)
+      }
     })
-    if(!code) throw new Error('WhatsApp busy, try again after 20 sec')
+    // ✅ FAST - মাত্র 1.5 সেকেন্ড দাঁড়ায়ে কোড চাইবো
+    await new Promise(r=> setTimeout(r, 1500))
+    let code = ""
+    for(let i=0;i<3;i++){ try{ code = await sock.requestPairingCode(raw); break }catch(e){ await new Promise(r=> setTimeout(r, 1000)) } }
+    if(!code) throw new Error('WhatsApp ব্যস্ত, 20 সেকেন্ড পরে আবার চেষ্টা করো')
     return code.replace(/-/g,'')
-  } finally {
-    pairingLocks.delete(raw)
-  }
+  } finally { pairingLocks.delete(raw) }
 }
-
 app.get('/', (req,res) => {
   let html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>RANA-X-VIP-BOT</title>'
   html += '<style>*{font-family:sans-serif;box-sizing:border-box;margin:0;padding:0}body{background:#0a0a0a;color:white}.top{background:#ff8c00;padding:12px 15px;display:flex;align-items:center;justify-content:space-between;color:black}.card{background:#1a1a1a;margin:15px;border-radius:25px;padding:20px}.title{color:#ff8c00;font-weight:800;font-size:22px;text-align:center}.inputBox{background:#2a2a2a;border:2px solid #ff8c00;border-radius:18px;display:flex;padding:5px 12px;margin-top:15px}.inputBox input{border:0;outline:0;flex:1;padding:12px 5px;background:transparent;color:white}.inputBox select{border:0;background:#2a2a2a;color:#ff8c00;font-weight:700}.bigBtn{width:100%;background:linear-gradient(90deg,#ff8c00,#ff5500);color:white;border:0;padding:15px;border-radius:30px;font-weight:800;font-size:16px;margin-top:18px;cursor:pointer}.codeCard{background:#222;border:2px solid #ff8c00;border-radius:20px;padding:18px;margin-top:20px}.xBox{display:flex;gap:8px;justify-content:center;margin:12px 0}.x{width:38px;height:38px;border-radius:50%;border:2px solid #ff8c00;display:flex;align-items:center;justify-content:center;color:#ff8c00;font-weight:800;background:#000}.copyBtn{background:#ff8c00;color:black;border:none;padding:12px 25px;border-radius:25px;font-weight:800;cursor:pointer}</style></head><body>'
@@ -141,12 +127,10 @@ app.get('/qr', async (req,res) => { if(!qrData) return res.json({error:'no qr'})
 app.get('/reset', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(raw){ let ps = pairingSockets.get(raw); if(ps){ try{ ps.end() }catch{}; pairingSockets.delete(raw) } let sess = sessions.get(raw); if(sess){ try{ sess.sock.end() }catch{}; sessions.delete(raw) } pairingInProgress.delete(raw); noticeSentMap.delete(raw); try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{} } res.json({ok:true}) }catch(e){ res.json({ok:false, error:e.message}) } })
 app.get('/ping', (req,res)=> res.json({ok:true, time: Date.now(), connected: sessions.size, uptime: Date.now()-START_TIME}))
 app.get('/status', (req,res)=> res.json({connected: sessions.size, bots: [...sessions.keys()]}))
-
 async function startBot(number){
   let numKey = cleanNumber(number) || "default"
   let existing = sessions.get(numKey)
   if(existing && existing.sock && existing.connected) return existing
-  // ✅ Pair Socket থাকলে ঐটাই Bot Socket - নতুন বানাইস না
   let pairSock = pairingSockets.get(numKey)
   if(pairSock && !pairSock.__botAttached){
     let sess = { sock: pairSock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false }; sessions.set(numKey, sess)
