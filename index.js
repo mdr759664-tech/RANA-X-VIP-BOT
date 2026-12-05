@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V24 - PAIRING FIXED =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V25 - LOGGING IN STUCK FIX =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -20,7 +20,7 @@ const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
 const pairingInProgress = new Set()
-// ✅ V24 - LOGIN ER JONNO STANDARD CHROME - Custom name dile WhatsApp ekhon Couldn't link dey
+const pairingCodeTime = new Map() // ✅ V25 - code dewar time mone rakhbo, 2 min restart bondho
 const BROWSER = Browsers.ubuntu("Chrome")
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
@@ -77,14 +77,14 @@ async function createBotSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
   const version = await getLatestVersion()
-  const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: true, retryRequestOnTimeout: true, maxMsgRetryCount: 5, keepAliveIntervalMs: 15000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
+  // ✅ V25 - markOnlineOnConnect false, syncFullHistory false - login halka hobe, stuck kom hobe
+  const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: false, retryRequestOnTimeout: true, maxMsgRetryCount: 3, keepAliveIntervalMs: 20000, connectTimeoutMs: 90000, defaultQueryTimeoutMs: 90000, getMessage: async ()=> undefined })
   sock.ev.on('creds.update', saveCreds)
   let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false }
   sessions.set(numKey, sess)
   attachBotEvents(sock, sess, numKey)
   return { sock, sess, alreadyRegistered: !!state.creds.registered }
 }
-// ✅ V24 PAIR FIX - 1 bar e 1 tai socket, bar bar socket banano bondho
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে... 30 sec por abar dao')
@@ -93,16 +93,14 @@ async function getPairCode(raw){
   try{
     let sess = sessions.get(raw)
     if(sess && sess.connected) throw new Error('Already CONNECTED!')
-    // Ager socket thakle oi ektai use korbo, notun banabo na - nahole code more jabe
     if(sess && sess.sock && !sess.sock.authState?.creds?.registered){
       await new Promise(r=>setTimeout(r, 3000))
       try{
         let code = await sess.sock.requestPairingCode(raw)
-        if(code) return code.replace(/-/g,'')
+        if(code){ pairingCodeTime.set(raw, Date.now()); return code.replace(/-/g,'') }
       }catch(e){ console.log('Old socket pair fail, new banacchi:', e.message) }
     }
     if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) }
-    // Purano session folder muche notun fresh session - V22/V23 er mora session jate na thake
     try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
     await new Promise(r=>setTimeout(r, 1000))
     let { sock, alreadyRegistered } = await createBotSocket(raw)
@@ -113,8 +111,14 @@ async function getPairCode(raw){
       try{ code = await sock.requestPairingCode(raw); if(code) break }catch(e){ console.log('Pair try '+(i+1)+' fail:', e.message); await new Promise(r=>setTimeout(r, 2500)) }
     }
     if(!code) throw new Error('WhatsApp busy, 1 min por /reset diye abar try koro')
+    pairingCodeTime.set(raw, Date.now())
     return code.replace(/-/g,'')
-  } finally { pairingLocks.delete(raw); pairingInProgress.delete(raw) }
+  } finally {
+    pairingLocks.delete(raw)
+    // ✅ V25 FIX - pairingInProgress ekhane delete korbo NA, open hoile delete hobe. Nahole wakeup socket maira dibe.
+    // 2 min por auto clear hobe, jate pore restart korte pare
+    setTimeout(()=>{ pairingInProgress.delete(raw) }, 120000)
+  }
 }
 app.get('/', (req,res) => {
   let html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>RANA-X-VIP-BOT</title>'
@@ -130,10 +134,10 @@ app.get('/', (req,res) => {
 })
 app.get('/pair', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(!raw || raw.length < 8) return res.json({error:'Give correct number!'}); let code = await getPairCode(raw); res.json({code}) }catch(e){ res.json({error:e.message}) } })
 app.get('/qr', async (req,res) => { if(!qrData) return res.json({error:'no qr'}); let img=await QRCode.toDataURL(qrData); res.json({qr:img}) })
-app.get('/reset', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(raw){ let sess = sessions.get(raw); if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) } noticeSentMap.delete(raw); try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}; try{ fs.rmSync('./sessions/__warm__', {recursive:true, force:true}) }catch{} } res.json({ok:true}) }catch(e){ res.json({ok:false, error:e.message}) } })
+app.get('/reset', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(raw){ let sess = sessions.get(raw); if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) } noticeSentMap.delete(raw); pairingInProgress.delete(raw); pairingCodeTime.delete(raw); try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}; try{ fs.rmSync('./sessions/__warm__', {recursive:true, force:true}) }catch{} } res.json({ok:true}) }catch(e){ res.json({ok:false, error:e.message}) } })
 app.get('/ping', (req,res)=> res.json({ok:true, time: Date.now(), connected: sessions.size, uptime: Date.now()-START_TIME, recent: globalThis.__recentOn, callReject: globalThis.__callReject}))
 app.get('/status', (req,res)=> res.json({connected: sessions.size, bots: [...sessions.keys()]}))
-app.get('/wakeup', async (req,res)=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; if(pairingInProgress.has(f)) continue; let s=sessions.get(f); if(!s || !s.connected){ let st=null; try{ st=fs.readFileSync('./sessions/'+f+'/creds.json','utf8'); st=JSON.parse(st) }catch{}; if(st && st.registered) await startBot(f) } } } res.json({ok:true, connected: sessions.size}) }catch(e){ res.json({ok:false, error:e.message}) } })
+app.get('/wakeup', async (req,res)=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; if(pairingInProgress.has(f)) continue; if(pairingCodeTime.has(f) && Date.now()-pairingCodeTime.get(f) < 120000) continue; let s=sessions.get(f); if(!s || !s.connected){ let st=null; try{ st=fs.readFileSync('./sessions/'+f+'/creds.json','utf8'); st=JSON.parse(st) }catch{}; if(st && st.registered) await startBot(f) } } } res.json({ok:true, connected: sessions.size}) }catch(e){ res.json({ok:false, error:e.message}) } })
 async function startBot(number){
   let numKey = cleanNumber(number) || "default"
   let existing = sessions.get(numKey)
@@ -147,13 +151,14 @@ function attachBotEvents(sock, sess, numKey){
       const { connection, lastDisconnect, qr } = u; if(qr){ sess.qr = qr; qrData = qr }
       if(connection==='close'){
         sess.connected = false; let r=lastDisconnect?.error?.output?.statusCode; console.log('DISCONNECT '+numKey+' code='+r)
-        if(r === DisconnectReason.loggedOut || r === 401 || r === 403){ try{ fs.rmSync('./sessions/'+numKey, {recursive:true, force:true}) }catch{}; sessions.delete(numKey); noticeSentMap.delete(numKey); console.log('LOGGED OUT - Need new Pairing - '+numKey); return }
+        if(r === DisconnectReason.loggedOut || r === 401 || r === 403){ try{ fs.rmSync('./sessions/'+numKey, {recursive:true, force:true}) }catch{}; sessions.delete(numKey); noticeSentMap.delete(numKey); pairingInProgress.delete(numKey); pairingCodeTime.delete(numKey); console.log('LOGGED OUT - Need new Pairing - '+numKey); return }
         if(pairingInProgress.has(numKey)) return
+        if(pairingCodeTime.has(numKey) && Date.now()-pairingCodeTime.get(numKey) < 120000){ console.log('Pairing login cholche, restart korbo na - '+numKey); return }
         sess.retry = (sess.retry||0)+1
         let delay = Math.min(3000 * sess.retry, 15000); console.log('RECONNECT in '+delay+'ms '+numKey+' try='+sess.retry)
-        setTimeout(()=>{ if(!sessions.has(numKey)) return; if(pairingInProgress.has(numKey)) return; sessions.delete(numKey); startBot(numKey) }, delay); return
+        setTimeout(()=>{ if(!sessions.has(numKey)) return; if(pairingInProgress.has(numKey)) return; if(pairingCodeTime.has(numKey) && Date.now()-pairingCodeTime.get(numKey) < 120000) return; sessions.delete(numKey); startBot(numKey) }, delay); return
       }
-      if(connection==='open'){ sess.connected = true; sess.retry = 0; console.log('BOT CONNECTED: '+numKey); try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch(e){ console.log('Channel JID Fail:', e.message) }; let lastNotice = noticeSentMap.get(numKey) || 0; if(!sess.noticeSent && Date.now() - lastNotice > 600000){ sess.noticeSent = true; noticeSentMap.set(numKey, Date.now()); try{ let botDP2 = await getBotDP(sock); if(botDP2) await sock.sendMessage(OWNER+"@s.whatsapp.net", { image: botDP2, caption: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }); else await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }) }catch(e){ console.log('Connect Notice Fail:', e.message) } } }
+      if(connection==='open'){ sess.connected = true; sess.retry = 0; pairingInProgress.delete(numKey); pairingCodeTime.delete(numKey); console.log('BOT CONNECTED: '+numKey); let lastNotice = noticeSentMap.get(numKey) || 0; if(!sess.noticeSent && Date.now() - lastNotice > 600000){ sess.noticeSent = true; noticeSentMap.set(numKey, Date.now()); setTimeout(async()=>{ try{ let botDP2 = await getBotDP(sock); if(botDP2) await sock.sendMessage(OWNER+"@s.whatsapp.net", { image: botDP2, caption: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }); else await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }) }catch(e){ console.log('Connect Notice Fail:', e.message) } }, 10000) } try{ setTimeout(async()=>{ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch{} }, 15000) }catch{} }
     })
     sock.ev.on('call', async (calls) => {
       if(callRejectOn === false || globalThis.__callReject === false) return
@@ -258,7 +263,7 @@ async function handleOneMessage(sock, m){
   if(ALL_CMDS.includes(cmd)){ await sendV(`.${cmd} - Try .menu\nOwner: ${OWNER_NAME}`); return }
 }
 console.log('Telegram OFF - WhatsApp Only Mode')
-setInterval(()=>{ try{ for(let [num, sess] of sessions){ if(sess && sess.sock){ if(sess.connected){ sess.sock.sendPresenceUpdate('available').catch(()=>{}) } else if(!pairingInProgress.has(num)) { console.log('AUTO WAKEUP: '+num); sessions.delete(num); startBot(num) } } } }catch{} }, 30000)
-setInterval(()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; if(pairingInProgress.has(f)) continue; if(!sessions.has(f)){ let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered) startBot(f) } } } }catch{} }, 30000)
+setInterval(()=>{ try{ for(let [num, sess] of sessions){ if(sess && sess.sock){ if(sess.connected){ sess.sock.sendPresenceUpdate('available').catch(()=>{}) } else if(!pairingInProgress.has(num) && !(pairingCodeTime.has(num) && Date.now()-pairingCodeTime.get(num) < 120000)) { console.log('AUTO WAKEUP: '+num); sessions.delete(num); startBot(num) } } } }catch{} }, 30000)
+setInterval(()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; if(pairingInProgress.has(f)) continue; if(pairingCodeTime.has(f) && Date.now()-pairingCodeTime.get(f) < 120000) continue; if(!sessions.has(f)){ let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered) startBot(f) } } } }catch{} }, 30000)
 setInterval(()=>{ console.log('RANA-X-VIP-BOT Alive - 24H - Connected: '+sessions.size) }, 600000)
 app.listen(process.env.PORT||3000, ()=>{ console.log('RANA-X-VIP-BOT running - '+ALL_CMDS.length+' Commands - 24H'); setTimeout(()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered){ console.log('AUTO START BOT: '+f); startBot(f) } } } }catch(e){ console.log('AutoStart Err: '+e.message) } }, 1000) })
