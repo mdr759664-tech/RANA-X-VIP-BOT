@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V19 - AUTO ONLINE FIXED =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V20 - NAME HIDE + COMMAND FIX =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -19,7 +19,8 @@ process.on('uncaughtException', e=>console.log('Ignore: '+e.message))
 const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
-const BROWSER = Browsers.ubuntu("Chrome")
+// ✅ FIX 1 - লগিন একই, খালি নাম বদলাইছি - Chrome / Ubuntu আর দেখাবে না, শুধু RANA-X-VIP-BOT দেখাবে
+const BROWSER = ["", "RANA-X-VIP-BOT", ""]
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
   if(_cachedVersion && Date.now() - _cachedAt < 3600000) return _cachedVersion
@@ -67,7 +68,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt }, {quoted: msg}) }
 }
-// ===== V19 - SINGLE SOCKET + AUTO ONLINE =====
+// ===== V20 - LOGIN SAME - SINGLE SOCKET =====
 async function createBotSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
@@ -130,7 +131,6 @@ app.get('/wakeup', async (req,res)=>{ try{ if(fs.existsSync('./sessions')){ for(
 async function startBot(number){
   let numKey = cleanNumber(number) || "default"
   let existing = sessions.get(numKey)
-  // ✅ FIXED - মরা Socket থাকলে ফেলে দিয়া নতুন বানাবো, মরা টা ফেরত দিবো না
   if(existing && existing.sock && existing.connected) return existing
   if(existing && existing.sock){ try{ existing.sock.end() }catch{}; sessions.delete(numKey) }
   await createBotSocket(numKey)
@@ -142,7 +142,6 @@ function attachBotEvents(sock, sess, numKey){
       if(connection==='close'){
         sess.connected = false; let r=lastDisconnect?.error?.output?.statusCode; console.log('DISCONNECT '+numKey+' code='+r)
         if(r === DisconnectReason.loggedOut || r === 401 || r === 403){ try{ fs.rmSync('./sessions/'+numKey, {recursive:true, force:true}) }catch{}; sessions.delete(numKey); noticeSentMap.delete(numKey); console.log('LOGGED OUT - Need new Pairing - '+numKey); return }
-        // ✅ FIXED - ৫ বারের লিমিট বাদ, যতবার লাগে চেষ্টা করবে
         sess.retry = (sess.retry||0)+1
         let delay = Math.min(3000 * sess.retry, 15000); console.log('RECONNECT in '+delay+'ms '+numKey+' try='+sess.retry)
         setTimeout(()=>{ if(!sessions.has(numKey)) return; sessions.delete(numKey); startBot(numKey) }, delay); return
@@ -161,18 +160,19 @@ function attachBotEvents(sock, sess, numKey){
         }
       }catch(e){ console.log('Welcome Err:'+e.message) }
     })
-    sock.ev.on('messages.upsert', ({messages}) => { for(const m of messages){ handleOneMessage(sock, m).catch(e=> console.log('Msg Err: '+e.message)) } })
+    sock.ev.on('messages.upsert', ({messages}) => { for(const m of messages){ console.log('MSG GOT:', m.key.fromMe, m.key.remoteJid, (m.message?.conversation||m.message?.extendedTextMessage?.text||'').slice(0,50)); handleOneMessage(sock, m).catch(e=> console.log('Msg Err: '+e.message)) } })
 }
+// ===== FIX 2 - commands.js আগে, তারপর index.js - নাইলে commands.js এর কমান্ড আটকায় =====
 async function handleOneMessage(sock, m){
   if(!m.message) return
   const from=m.key.remoteJid; const isGroup = from.endsWith('@g.us')
   const sender = m.key.participant || m.participant || (m.key.fromMe ? OWNER+"@s.whatsapp.net" : from)
   const body=m.message.conversation || m.message.extendedTextMessage?.text || m.message.imageMessage?.caption || m.message.videoMessage?.caption || m.message.buttonsResponseMessage?.selectedButtonId || m.message.templateButtonReplyMessage?.selectedId || ""
   const qCtx = m.message.extendedTextMessage?.contextInfo; const mentioned = qCtx?.mentionedJid || []
-  let em = null; if(body && !body.startsWith('.')){ em = reactFast(sock, from, m) }
   let senderThumb = thumbCache.get(sender) || null; if(!thumbCache.has(sender)) getSenderThumbFast(sock, sender)
   const sendV = async (txt) => sock.sendMessage(from, vBoxWithThumb(senderThumb, txt), {quoted:m})
   const getTarget = () => mentioned[0] || (qCtx?.participant) || null
+  // ✅ Group Anti - শুধু অন্যদের জন্য, Owner/Admin এর জন্য না
   if(isGroup && !m.key.fromMe){
     let s = gSet(from); let admin = await isAdminCheck(sock, from, sender); let owner = isOwnerNum(sender)
     if(!admin && !owner){
@@ -192,13 +192,20 @@ async function handleOneMessage(sock, m){
       }
     }
     if(!body.startsWith('.') && m.message.stickerMessage) return
-    if(!body.startsWith('.')) return
+    if(!body.startsWith('.')){ if(body) reactFast(sock, from, m); return }
   }
-  if(!body.startsWith('.')) return
+  if(!body.startsWith('.')){ if(body) reactFast(sock, from, m); return }
   const args = body.slice(1).trim().split(/ +/); const cmd=args[0].toLowerCase(); const text = args.slice(1).join(' ')
   reactCommand(sock, from, m)
   const success = async (txt) => { let t = txt.startsWith("✅") || txt.startsWith("❌") ? txt : "✅ "+txt; return sock.sendMessage(from, vBoxWithThumb(senderThumb, t), {quoted:m}) }
   const needAdmin = async ()=>{ if(!isGroup){ await sendV("❌ Use in Group!"); return false } let a = await isAdminCheck(sock, from, sender); if(!a && !isOwnerNum(sender)){ await sendV("❌ Only Group Admin can use this!"); return false } return true }
+  // ✅ FIX 2 - সবার আগে commands.js - তোমার আলাদা ফাইলের কমান্ড গুলা যাতে চলে
+  try{
+    let ctx = { sock, from, m, cmd, text, sender, isGroup, qCtx, mentioned, getTarget, sendV, success, senderThumb, BOT_NAME, OWNER_NAME, OWNER, CHANNEL_LINK, CHANNEL_JID, needAdmin, userBal, userXp, downloadContentFromMessage, axios, body, args, command: cmd, reply: sendV, ownerNumber: OWNER, ownerName: OWNER_NAME, channelLink: CHANNEL_LINK, isOwner: isOwnerNum(sender), isAdmin: await isAdminCheck(sock, from, sender).catch(()=>false), groupName: isGroup ? (await getGroupMetaCached(sock, from))?.subject : "Inbox", participants: isGroup ? (await getGroupMetaCached(sock, from))?.participants : [] }
+    let done = null
+    try{ done = await handleCommand(sock, m, ctx) }catch(e){ console.log("handleCommand err:", e.message) }
+    if(done) return
+  }catch(e){ console.log("handleCommand err2:", e.message) }
   if(cmd==='antilink'){ if(!await needAdmin()) return; if(text==='on'||text==='warn'){ gSet(from).antilink=true; gSet(from).antilinkMode='warn'; saveDB(); await sendV("✅ AntiLink mode: WARN"); return } if(text==='kick'){ gSet(from).antilink=true; gSet(from).antilinkMode='kick'; saveDB(); await sendV("✅ AntiLink mode: KICK"); return } if(text==='off'){ gSet(from).antilink=false; saveDB(); await sendV("❌ AntiLink OFF"); return } await sendV(gSet(from).antilink?`✅ AntiLink mode: ${gSet(from).antilinkMode?.toUpperCase()||'WARN'}`:"❌ AntiLink OFF"); return }
   if(cmd==='antimention'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antimention=true; saveDB(); await sendV("antimention on"); return } if(text==='off'){ gSet(from).antimention=false; saveDB(); await sendV("antimention off"); return } await sendV(gSet(from).antimention?"antimention on":"antimention off"); return }
   if(cmd==='antibot'){ if(!await needAdmin()) return; if(text==='on'||text==='kick'){ gSet(from).antibot=true; saveDB(); await sendV("✅ AntiBot has been enabled"); return } if(text==='off'){ gSet(from).antibot=false; saveDB(); await sendV("❌ AntiBot OFF"); return } await sendV(gSet(from).antibot?"✅ AntiBot has been enabled":"❌ AntiBot OFF"); return }
@@ -234,19 +241,11 @@ async function handleOneMessage(sock, m){
   if(cmd==='vv3' || cmd==='viewonce' || cmd==='vv'){ let q = m.message.extendedTextMessage?.contextInfo?.quotedMessage; let vm = q?.viewOnceMessageV2?.message || q?.viewOnceMessage?.message || m.message.viewOnceMessageV2?.message; if(!vm){ await sendV("Reply on ViewOnce message and type .vv3!"); return } try{ let im = vm.imageMessage || vm.videoMessage; let type = vm.imageMessage ? 'image' : 'video'; let stream = await downloadContentFromMessage(im, type); let buf=Buffer.concat([]); for await(let c of stream) buf=Buffer.concat([buf,c]); if(type==='image') await sock.sendMessage(from, { image: buf, caption: `ViewOnce Opened!\n${OWNER_NAME}` }, {quoted:m}); else await sock.sendMessage(from, { video: buf, caption: `ViewOnce Opened!\n${OWNER_NAME}` }, {quoted:m}) }catch(e){ await sendV("Failed to open ViewOnce!") } return }
   if(cmd==='song' || cmd==='play'){ if(!text){ await sendV("Give song name!\nEx: .song Ami Tomake Valobashi"); return } await sendV("Searching... *"+text+"*"); let found=false; for(let q of [text, text+" bangla song"]){ if(found) break; for(let api of ["https://saavn.dev/api/search/songs?query=","https://saavn.sumit.co/api/search/songs?query="]){ if(found) break; try{ let r = await axios.get(api+encodeURIComponent(q), {timeout:15000, headers:{'User-Agent':'Mozilla/5.0'}}); let list = r.data?.data?.results || r.data?.results || []; if(!list.length) continue; let s = list[0]; let dlArr = s.downloadUrl || s.download_url || []; if(typeof dlArr === 'string') dlArr = [{url: dlArr}]; let dl = dlArr.find(x=>x.quality==="320kbps") || dlArr.find(x=>x.quality==="160kbps") || dlArr[dlArr.length-1]; let url = dl?.url || dl?.link; if(!url) continue; let aud = await axios.get(url, {responseType:'arraybuffer', timeout:90000, headers:{'User-Agent':'Mozilla/5.0'}}); if(aud.data.byteLength < 100000) continue; await sock.sendMessage(from, { audio: Buffer.from(aud.data), mimetype:'audio/mpeg', fileName:(s.name||s.title||text)+".mp3" }, {quoted:m}); found = true }catch(e){ console.log("Saavn fail:", e.message) } } } if(!found){ await sendV(`Audio download failed:\n${text}\nhttps://www.youtube.com/results?search_query=${encodeURIComponent(text+" song")}`) } return }
   if(cmd==='del' || cmd==='delete'){ let q=qCtx; if(!q?.stanzaId){ await sendV("Reply on message to delete and type:\n.del"); return } try{ await sock.sendMessage(from,{delete:{remoteJid:from,fromMe:false,id:q.stanzaId,participant:q.participant}}); await sendV("Deleted!") }catch{ await sendV("Failed to delete! Make Bot Admin!") } return }
-  try{
-    let ctx = { sock, from, m, cmd, text, sender, isGroup, qCtx, mentioned, getTarget, sendV, success, senderThumb, BOT_NAME, OWNER_NAME, OWNER, CHANNEL_LINK, CHANNEL_JID, needAdmin, userBal, userXp, downloadContentFromMessage, axios, body, args, command: cmd, reply: sendV, ownerNumber: OWNER, ownerName: OWNER_NAME, channelLink: CHANNEL_LINK, isOwner: isOwnerNum(sender), isAdmin: await isAdminCheck(sock, from, sender).catch(()=>false), groupName: isGroup ? (await getGroupMetaCached(sock, from))?.subject : "Inbox", participants: isGroup ? (await getGroupMetaCached(sock, from))?.participants : [] }
-    let done = null
-    try{ done = await handleCommand(sock, m, ctx) }catch(e){ console.log("handleCommand err:", e.message) }
-    if(done) return
-  }catch(e){ console.log("handleCommand err2:", e.message) }
   if(CATS && CATS[cmd]){ try{ let t = getCatMenu(cmd); await sendV(t); return }catch{} }
   if(ALL_CMDS.includes(cmd)){ await sendV(`.${cmd} - Try .menu\nOwner: ${OWNER_NAME}`); return }
 }
 console.log('Telegram OFF - WhatsApp Only Mode')
-// ✅ V19 - 30 সেকেন্ড পর পর চেক করবে, বট অফলাইন থাকলে নিজে উঠাবে
 setInterval(()=>{ try{ for(let [num, sess] of sessions){ if(sess && sess.sock){ if(sess.connected){ sess.sock.sendPresenceUpdate('available').catch(()=>{}) } else { console.log('AUTO WAKEUP: '+num); sessions.delete(num); startBot(num) } } } }catch{} }, 30000)
 setInterval(()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; if(!sessions.has(f)) startBot(f) } } }catch{} }, 30000)
 setInterval(()=>{ console.log('RANA-X-VIP-BOT Alive - 24H - Connected: '+sessions.size) }, 600000)
-// ✅ V19 - সার্ভার চালু হইলেই বট উঠবে, Pair করা লাগবে না
 app.listen(process.env.PORT||3000, ()=>{ console.log('RANA-X-VIP-BOT running - '+ALL_CMDS.length+' Commands - 24H'); setTimeout(()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; console.log('AUTO START BOT: '+f); startBot(f) } } }catch(e){ console.log('AutoStart Err: '+e.message) } }, 1000) })
