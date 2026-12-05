@@ -8,7 +8,7 @@ const axios = require('axios')
 // ✅ V29 - V27 SAJANO commands.js LINK - LOGIN E HAT DEWA HOY NAI
 const { CATS, ALL_CMDS, MENU, getMenuText, getCatMenu, EMOJIS, handleCommand, getWelcomeText, getGoodbyeText, getConnectNotice, getGroupOpenText, getGroupCloseText } = require('./commands')
 const BOT_NAME = "RANA-X-VIP-BOT"
-const OWNER_NAME = "RANA"
+const OWNER_NAME = "🐬⃟ᴠͥɪͣᴘͫ×͜×🇷┳◇┳𝗝♥︎‿♥︎𝗥𝗔𝗡𝗔"
 const OWNER = "8801636487523"
 const CHANNEL_LINK = "https://whatsapp.com/channel/0029VbDF4POH5JLyfJOmwZ3B"
 const CHANNEL_INVITE = "0029VbDF4POH5JLyfJOmwZ3B"
