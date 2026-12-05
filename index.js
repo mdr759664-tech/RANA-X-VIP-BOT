@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V25 - LOGGING IN STUCK FIX =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V26 - PAIR CODE DEAD FIX =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -9,7 +9,6 @@ const { CATS, ALL_CMDS, getMenuText, getCatMenu, EMOJIS, handleCommand, getWelco
 const BOT_NAME = "RANA-X-VIP-BOT"
 const OWNER_NAME = "RANA"
 const OWNER = "8801636487523"
-const PROFILE_PIC_URL = "https://picsum.photos/300"
 const CHANNEL_LINK = "https://whatsapp.com/channel/0029VbDF4POH5JLyfJOmwZ3B"
 const CHANNEL_INVITE = "0029VbDF4POH5JLyfJOmwZ3B"
 let CHANNEL_JID = ""
@@ -20,7 +19,8 @@ const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
 const pairingInProgress = new Set()
-const pairingCodeTime = new Map() // ✅ V25 - code dewar time mone rakhbo, 2 min restart bondho
+const pairingCodeTime = new Map()
+const pairingCodeCache = new Map() // ✅ V26 - ekbar code dile oi code e thakbe, notun banabo na
 const BROWSER = Browsers.ubuntu("Chrome")
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
@@ -29,7 +29,6 @@ async function getLatestVersion(){
   return _cachedVersion || [2, 3000, 1056109635]
 }
 let qrData = null, welcomeOn = true, goodbyeOn = true, recentOn = true, callRejectOn = true
-let recentCmds = [], recentMsgs = [], userBal = {}, userXp = {}
 const noticeSentMap = new Map()
 if(globalThis.__recentOn === undefined) globalThis.__recentOn = true
 if(globalThis.__callReject === undefined) globalThis.__callReject = true
@@ -46,6 +45,10 @@ async function getBotDP(sock){ try{ let botJid = sock.user?.id; if(!botJid) retu
 function reactFast(sock, from, m){ if(!recentOn) return null; if(globalThis.__recentOn === false) return null; if(m.key.fromMe) return RECENT_EMOJI[0]; let em = RECENT_EMOJI[Math.floor(Math.random()*RECENT_EMOJI.length)]; sock.sendMessage(from, { react: { text: em, key: m.key } }).catch(()=>{}); return em }
 function reactCommand(sock, from, m){ if(!recentOn && globalThis.__recentOn === false) return null; if(m.key.fromMe) return RECENT_EMOJI[0]; let em = RECENT_EMOJI[Math.floor(Math.random()*RECENT_EMOJI.length)]; sock.sendMessage(from, { react: { text: em, key: m.key } }).catch(()=>{}); return em }
 function cleanNumber(raw){ let c = (raw||"").replace(/[^0-9]/g,''); if(c.startsWith('00')) c = c.slice(2); if(c.startsWith('8800')) c = '880' + c.slice(4); if(c.length === 11 && c.startsWith('0')) c = '880' + c.slice(1); else if(c.length === 10 && c.startsWith('1')) c = '880' + c; return c }
+// ✅ V26 FIX - sock.authState nai, creds.json diye check korbo
+function isRegistered(numKey){
+  try{ let j = JSON.parse(fs.readFileSync('./sessions/'+numKey+'/creds.json','utf8')); return !!j.registered }catch{ return false }
+}
 async function getGroupMetaCached(sock, gid){ let c = groupMetaCache.get(gid); if(c && Date.now() - c.time < 30000) return c.data; try{ let meta = await sock.groupMetadata(gid); groupMetaCache.set(gid, { data: meta, time: Date.now() }); return meta }catch{ return c?.data || null } }
 let DB = { groups:{}, warns:{} }
 try{ if(fs.existsSync('./ultra_db.json')) DB = JSON.parse(fs.readFileSync('./ultra_db.json')) }catch{}
@@ -77,7 +80,6 @@ async function createBotSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
   const version = await getLatestVersion()
-  // ✅ V25 - markOnlineOnConnect false, syncFullHistory false - login halka hobe, stuck kom hobe
   const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: false, retryRequestOnTimeout: true, maxMsgRetryCount: 3, keepAliveIntervalMs: 20000, connectTimeoutMs: 90000, defaultQueryTimeoutMs: 90000, getMessage: async ()=> undefined })
   sock.ev.on('creds.update', saveCreds)
   let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false }
@@ -85,24 +87,31 @@ async function createBotSocket(numKey){
   attachBotEvents(sock, sess, numKey)
   return { sock, sess, alreadyRegistered: !!state.creds.registered }
 }
+// ✅ V26 - Session bar bar muchbo na, ek Socket e ek Code
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে... 30 sec por abar dao')
+  // Jodi 2 min er vitore code deya thake, oi code e ferot dibo - notun banaya puran ta marbo na
+  if(pairingCodeCache.has(raw) && pairingCodeTime.has(raw) && Date.now()-pairingCodeTime.get(raw) < 120000){
+    return pairingCodeCache.get(raw)
+  }
   pairingLocks.set(raw, true)
   pairingInProgress.add(raw)
   try{
     let sess = sessions.get(raw)
     if(sess && sess.connected) throw new Error('Already CONNECTED!')
-    if(sess && sess.sock && !sess.sock.authState?.creds?.registered){
+    if(isRegistered(raw)) throw new Error('Already paired! Bot is connecting...')
+    // Ager socket thakle oi tai use korbo
+    if(sess && sess.sock){
       await new Promise(r=>setTimeout(r, 3000))
       try{
         let code = await sess.sock.requestPairingCode(raw)
-        if(code){ pairingCodeTime.set(raw, Date.now()); return code.replace(/-/g,'') }
+        if(code){ let c = code.replace(/-/g,''); pairingCodeCache.set(raw,c); pairingCodeTime.set(raw, Date.now()); return c }
       }catch(e){ console.log('Old socket pair fail, new banacchi:', e.message) }
+      try{ sess.sock.end() }catch{}; sessions.delete(raw)
+      // ✅ EKHANEI SESH - reset na dile session muchbo na, karon ekhane muchle code more jabe
+      // Shudhu tokhon e muchbo jokhon /reset deya hoiche - getPair e muchbo na
     }
-    if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) }
-    try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
-    await new Promise(r=>setTimeout(r, 1000))
     let { sock, alreadyRegistered } = await createBotSocket(raw)
     if(alreadyRegistered) throw new Error('Already paired! Bot is connecting...')
     await new Promise(r=>setTimeout(r, 4000))
@@ -111,12 +120,11 @@ async function getPairCode(raw){
       try{ code = await sock.requestPairingCode(raw); if(code) break }catch(e){ console.log('Pair try '+(i+1)+' fail:', e.message); await new Promise(r=>setTimeout(r, 2500)) }
     }
     if(!code) throw new Error('WhatsApp busy, 1 min por /reset diye abar try koro')
-    pairingCodeTime.set(raw, Date.now())
-    return code.replace(/-/g,'')
+    let c = code.replace(/-/g,'')
+    pairingCodeCache.set(raw,c); pairingCodeTime.set(raw, Date.now())
+    return c
   } finally {
     pairingLocks.delete(raw)
-    // ✅ V25 FIX - pairingInProgress ekhane delete korbo NA, open hoile delete hobe. Nahole wakeup socket maira dibe.
-    // 2 min por auto clear hobe, jate pore restart korte pare
     setTimeout(()=>{ pairingInProgress.delete(raw) }, 120000)
   }
 }
@@ -132,9 +140,9 @@ app.get('/', (req,res) => {
   html += '<script>var finalCode="";var countries=[["🇧🇩","Bangladesh","880"],["🇮🇳","India","91"],["🇵🇰","Pakistan","92"],["🇺🇸","USA","1"],["🇬🇧","UK","44"],["🇸🇦","Saudi Arabia","966"],["🇦🇪","UAE","971"],["🇶🇦","Qatar","974"],["🇲🇾","Malaysia","60"],["🇮🇩","Indonesia","62"],["🇳🇵","Nepal","977"],["🇳🇬","Nigeria","234"]];function renderCountries(f){var sel=document.getElementById("cc");sel.innerHTML="";var list=countries.filter(c=>!f||c[1].toLowerCase().includes(f.toLowerCase())||c[2].includes(f));list.forEach(c=>{var o=document.createElement("option");o.value=c[2];o.text=c[0]+" "+c[1]+" +"+c[2];if(c[2]=="880")o.selected=true;sel.appendChild(o)})}document.getElementById("searchCountry").addEventListener("input",function(){renderCountries(this.value)});renderCountries("");async function getPair(){var cc=document.getElementById("cc").value;var n=document.getElementById("num").value.replace(/[^0-9]/g,"");while(n.startsWith("0"))n=n.slice(1);if(n.startsWith(cc))n=n.slice(cc.length);if(n.length<7){alert("Give correct number!");return}var full=cc+n;var btn=document.querySelector(".bigBtn");btn.innerText="⏳ Generating...";try{var res=await fetch("/pair?number="+full);var data=await res.json();if(data.code){finalCode=data.code.replace(/-/g,"");var boxes=document.querySelectorAll(".x");for(var i=0;i<8;i++){boxes[i].innerText=finalCode[i]||"X";boxes[i].style.color="#ff8c00"}}else alert(data.error)}catch(e){alert(e.message)}btn.innerText="✨ Get My Pair Code →"}function copyCode(){if(!finalCode){alert("First click Get My Pair Code!");return}navigator.clipboard.writeText(finalCode).then(()=>{document.getElementById("copyMsg").style.display="block";setTimeout(()=>{document.getElementById("copyMsg").style.display="none"},2500)})}async function getQR(){var res=await fetch("/qr");var data=await res.json();if(data.qr){document.getElementById("qrbox").style.display="block";document.getElementById("qrimg").src=data.qr}else alert("QR not ready")} </script></body></html>'
   res.send(html)
 })
-app.get('/pair', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(!raw || raw.length < 8) return res.json({error:'Give correct number!'}); let code = await getPairCode(raw); res.json({code}) }catch(e){ res.json({error:e.message}) } })
+app.get('/pair', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(!raw || raw.length < 8) return res.json({error:'Give correct number!'}); let code = await getPairCode(raw); res.json({code, for: raw}) }catch(e){ res.json({error:e.message}) } })
 app.get('/qr', async (req,res) => { if(!qrData) return res.json({error:'no qr'}); let img=await QRCode.toDataURL(qrData); res.json({qr:img}) })
-app.get('/reset', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(raw){ let sess = sessions.get(raw); if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) } noticeSentMap.delete(raw); pairingInProgress.delete(raw); pairingCodeTime.delete(raw); try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}; try{ fs.rmSync('./sessions/__warm__', {recursive:true, force:true}) }catch{} } res.json({ok:true}) }catch(e){ res.json({ok:false, error:e.message}) } })
+app.get('/reset', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(raw){ let sess = sessions.get(raw); if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) } noticeSentMap.delete(raw); pairingInProgress.delete(raw); pairingCodeTime.delete(raw); pairingCodeCache.delete(raw); try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}; try{ fs.rmSync('./sessions/__warm__', {recursive:true, force:true}) }catch{} } res.json({ok:true}) }catch(e){ res.json({ok:false, error:e.message}) } })
 app.get('/ping', (req,res)=> res.json({ok:true, time: Date.now(), connected: sessions.size, uptime: Date.now()-START_TIME, recent: globalThis.__recentOn, callReject: globalThis.__callReject}))
 app.get('/status', (req,res)=> res.json({connected: sessions.size, bots: [...sessions.keys()]}))
 app.get('/wakeup', async (req,res)=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; if(pairingInProgress.has(f)) continue; if(pairingCodeTime.has(f) && Date.now()-pairingCodeTime.get(f) < 120000) continue; let s=sessions.get(f); if(!s || !s.connected){ let st=null; try{ st=fs.readFileSync('./sessions/'+f+'/creds.json','utf8'); st=JSON.parse(st) }catch{}; if(st && st.registered) await startBot(f) } } } res.json({ok:true, connected: sessions.size}) }catch(e){ res.json({ok:false, error:e.message}) } })
@@ -151,14 +159,14 @@ function attachBotEvents(sock, sess, numKey){
       const { connection, lastDisconnect, qr } = u; if(qr){ sess.qr = qr; qrData = qr }
       if(connection==='close'){
         sess.connected = false; let r=lastDisconnect?.error?.output?.statusCode; console.log('DISCONNECT '+numKey+' code='+r)
-        if(r === DisconnectReason.loggedOut || r === 401 || r === 403){ try{ fs.rmSync('./sessions/'+numKey, {recursive:true, force:true}) }catch{}; sessions.delete(numKey); noticeSentMap.delete(numKey); pairingInProgress.delete(numKey); pairingCodeTime.delete(numKey); console.log('LOGGED OUT - Need new Pairing - '+numKey); return }
+        if(r === DisconnectReason.loggedOut || r === 401 || r === 403){ try{ fs.rmSync('./sessions/'+numKey, {recursive:true, force:true}) }catch{}; sessions.delete(numKey); noticeSentMap.delete(numKey); pairingInProgress.delete(numKey); pairingCodeTime.delete(numKey); pairingCodeCache.delete(numKey); console.log('LOGGED OUT - Need new Pairing - '+numKey); return }
         if(pairingInProgress.has(numKey)) return
         if(pairingCodeTime.has(numKey) && Date.now()-pairingCodeTime.get(numKey) < 120000){ console.log('Pairing login cholche, restart korbo na - '+numKey); return }
         sess.retry = (sess.retry||0)+1
         let delay = Math.min(3000 * sess.retry, 15000); console.log('RECONNECT in '+delay+'ms '+numKey+' try='+sess.retry)
         setTimeout(()=>{ if(!sessions.has(numKey)) return; if(pairingInProgress.has(numKey)) return; if(pairingCodeTime.has(numKey) && Date.now()-pairingCodeTime.get(numKey) < 120000) return; sessions.delete(numKey); startBot(numKey) }, delay); return
       }
-      if(connection==='open'){ sess.connected = true; sess.retry = 0; pairingInProgress.delete(numKey); pairingCodeTime.delete(numKey); console.log('BOT CONNECTED: '+numKey); let lastNotice = noticeSentMap.get(numKey) || 0; if(!sess.noticeSent && Date.now() - lastNotice > 600000){ sess.noticeSent = true; noticeSentMap.set(numKey, Date.now()); setTimeout(async()=>{ try{ let botDP2 = await getBotDP(sock); if(botDP2) await sock.sendMessage(OWNER+"@s.whatsapp.net", { image: botDP2, caption: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }); else await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }) }catch(e){ console.log('Connect Notice Fail:', e.message) } }, 10000) } try{ setTimeout(async()=>{ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch{} }, 15000) }catch{} }
+      if(connection==='open'){ sess.connected = true; sess.retry = 0; pairingInProgress.delete(numKey); pairingCodeTime.delete(numKey); pairingCodeCache.delete(numKey); console.log('BOT CONNECTED: '+numKey); let lastNotice = noticeSentMap.get(numKey) || 0; if(!sess.noticeSent && Date.now() - lastNotice > 600000){ sess.noticeSent = true; noticeSentMap.set(numKey, Date.now()); setTimeout(async()=>{ try{ let botDP2 = await getBotDP(sock); if(botDP2) await sock.sendMessage(OWNER+"@s.whatsapp.net", { image: botDP2, caption: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }); else await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }) }catch(e){ console.log('Connect Notice Fail:', e.message) } }, 10000) } try{ setTimeout(async()=>{ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch{} }, 15000) }catch{} }
     })
     sock.ev.on('call', async (calls) => {
       if(callRejectOn === false || globalThis.__callReject === false) return
