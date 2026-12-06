@@ -1,11 +1,11 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V31 - CONNECTION CLOSED FIX + BAD MAC + BALL - LOGIN HAT DEWA HOY NAI =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V32 - PAIR CODE DIRECT FIX - LOGIN HAT DEWA HOY NAI =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers, makeInMemoryStore } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
 const P = require('pino')
 const fs = require('fs')
 const axios = require('axios')
-// ✅ V31 - V27 SAJANO commands.js LINK - LOGIN E HAT DEWA HOY NAI
+// ✅ V32 - V27 SAJANO commands.js LINK - LOGIN E HAT DEWA HOY NAI
 const { CATS, ALL_CMDS, MENU, getMenuText, getCatMenu, EMOJIS, handleCommand, getWelcomeText, getGoodbyeText, getConnectNotice, getGroupOpenText, getGroupCloseText } = require('./commands')
 const BOT_NAME = "RANA-X-VIP-BOT"
 const OWNER_NAME = "🐬⃟ᴠͥɪͣᴘͫ×͜×🇷┳◇┳𝗝♥︎‿♥︎𝗥𝗔𝗡𝗔"
@@ -39,7 +39,6 @@ const thumbCache = new Map()
 const botThumbCache = { buf: null, time: 0 }
 const groupMetaCache = new Map()
 const adminCache = new Map()
-// ✅ FIX 2 - Retry counter - Bad MAC er main osudh
 const msgRetryCounterCache = new Map()
 async function getSenderThumbFast(sock, sender){ if(thumbCache.has(sender)) return thumbCache.get(sender); thumbCache.set(sender, null); try{ let url = await sock.profilePictureUrl(sender, 'image'); let res = await axios.get(url, { responseType: 'arraybuffer', timeout: 3000 }); thumbCache.set(sender, Buffer.from(res.data)) }catch{}; return null }
 async function getBotThumbFast(){ if(botThumbCache.buf && Date.now() - botThumbCache.time < 600000) return botThumbCache.buf; try{ if(fs.existsSync("./bot.jpg")){ let b = fs.readFileSync("./bot.jpg"); botThumbCache.buf = b; botThumbCache.time = Date.now(); return b } }catch{}; try{ let res = await axios.get("https://picsum.photos/300", { responseType: 'arraybuffer', timeout: 3000 }); botThumbCache.buf = Buffer.from(res.data); botThumbCache.time = Date.now(); return botThumbCache.buf }catch{ return null } }
@@ -79,12 +78,11 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg}) }
 }
-// ===== LOGIN - V31 HUBOHU - HAT DEWA HOY NAI =====
+// ===== LOGIN - V32 HUBOHU - HAT DEWA HOY NAI =====
 async function createBotSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
   const version = await getLatestVersion()
-  // ✅ FIX 3 - Bad MAC er jonno ei option gula must
   const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: false, retryRequestOnTimeout: true, maxMsgRetryCount: 2, keepAliveIntervalMs: 30000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, msgRetryCounterCache: msgRetryCounterCache, shouldSyncHistoryMessage: ()=>false, shouldIgnoreJid: (jid)=> jid==='status@broadcast', getMessage: async ()=> undefined })
   sock.ev.on('creds.update', saveCreds)
   let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false }
@@ -92,79 +90,31 @@ async function createBotSocket(numKey){
   attachBotEvents(sock, sess, numKey)
   return { sock, sess, alreadyRegistered: !!state.creds.registered }
 }
-// ✅✅ V31 - CONNECTION CLOSED FIX - EKHANEI MAIN FIX
-async function waitForSocketOpen(sock, timeoutMs=15000){
-  return new Promise((resolve)=>{
-    let done=false
-    let timer=setTimeout(()=>{ if(!done){done=true; resolve(false)} }, timeoutMs)
-    let onUp=(u)=>{
-      if(u.connection==='connecting' && !done){ /* wait */ }
-      if(u.qr && !done){ done=true; clearTimeout(timer); try{sock.ev.off('connection.update', onUp)}catch{}; resolve(true) }
-      if(u.connection==='open' && !done){ done=true; clearTimeout(timer); try{sock.ev.off('connection.update', onUp)}catch{}; resolve(true) }
-      if(u.connection==='close' && !done){ done=true; clearTimeout(timer); try{sock.ev.off('connection.update', onUp)}catch{}; resolve(false) }
-    }
-    sock.ev.on('connection.update', onUp)
-    // jodi already connecting thake, 3 sec poreo resolve korbo
-    setTimeout(()=>{ if(!done){ /* still wait for qr */ } }, 3000)
-  })
-}
+// ✅✅ V32 - PAIR CODE DIRECT - NO WAIT - EKHANEI MAIN FIX
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে...')
   pairingLocks.set(raw, true)
   try{
-    // ✅ FIX - puran bondho socket thakle fele dao
     let sess = sessions.get(raw)
-    if(sess && sess.sock && !sess.connected){
+    if(sess && sess.sock){
       try{ sess.sock.end() }catch{}
       sessions.delete(raw)
-      sess = null
     }
-    if(sess && sess.sock){
-      if(sess.connected) throw new Error('Already CONNECTED!')
-      try{
-        let code = await sess.sock.requestPairingCode(raw)
-        if(code) return code.replace(/-/g,'')
-      }catch(e){
-        // Connection Closed hole niche notun socket banabo
-        try{ sess.sock.end() }catch{}
-        sessions.delete(raw)
-      }
-    }
-    // ✅ Notun fresh socket
-    let { sock, alreadyRegistered } = await createBotSocket(raw)
-    // alreadyRegistered + not connected hole session nosto - delete kore abar banao
-    if(alreadyRegistered){
-      let s2 = sessions.get(raw)
-      if(s2 && !s2.connected){
-        try{ sock.end() }catch{}; sessions.delete(raw)
-        try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
-        let r2 = await createBotSocket(raw)
-        sock = r2.sock
-      } else if(s2 && s2.connected){
-        throw new Error('Already paired! Bot is connecting...')
-      }
-    }
-    // ✅ Socket kholar jonno wait - eita na korlei Connection Closed ase
-    await new Promise(r=>setTimeout(r, 3500))
-    await waitForSocketOpen(sock, 12000)
+    try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
+    let { sock } = await createBotSocket(raw)
     let code = null
-    try{
-      code = await sock.requestPairingCode(raw)
-    }catch(e){
-      let msg=(e?.message||'').toString()
-      if(msg.includes('Connection Closed') || msg.includes('closed')){
-        // 1 bar retry - notun socket diye
-        try{ sock.end() }catch{}; sessions.delete(raw)
-        try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
+    for(let i=0;i<3;i++){
+      try{
+        code = await sock.requestPairingCode(raw)
+        if(code) break
+      }catch(e){
+        console.log('Pair try '+i+' fail: '+e.message)
         await new Promise(r=>setTimeout(r, 2000))
-        let r2 = await createBotSocket(raw)
-        await new Promise(r=>setTimeout(r, 3500))
-        await waitForSocketOpen(r2.sock, 12000)
-        code = await r2.sock.requestPairingCode(raw)
-      } else throw e
+        if(i===2) throw e
+      }
     }
-    if(!code) throw new Error('WhatsApp ব্যস্ত, 20 সেকেন্ড পরে আবার চেষ্টা করো')
+    if(!code) throw new Error('WhatsApp ব্যস্ত, 1 মিনিট পরে আবার চেষ্টা করো')
     return code.replace(/-/g,'')
   } finally { pairingLocks.delete(raw) }
 }
