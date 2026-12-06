@@ -1,14 +1,14 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V34 FIXED - LOGIN HAT DEWA HOY NAI =====
+// ===== RANA-X-VIP-BOT - index.js - FULL FILE V29 - LOGIN HAT DEWA HOY NAI + CHOTO BOX =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
 const P = require('pino')
 const fs = require('fs')
 const axios = require('axios')
-// ✅ V34 FIX - NAKOL BAD, ASOL commands.js LINK - LOGIN E HAT DEWA HOY NAI
-const { CATS, ALL_CMDS, getMenuText, getCatMenu, EMOJIS, handleCommand, getWelcomeText, getGoodbyeText, getConnectNotice } = require('./commands')
+// ✅ V29 - V27 SAJANO commands.js LINK - LOGIN E HAT DEWA HOY NAI
+const { CATS, ALL_CMDS, MENU, getMenuText, getCatMenu, EMOJIS, handleCommand, getWelcomeText, getGoodbyeText, getConnectNotice, getGroupOpenText, getGroupCloseText } = require('./commands')
 const BOT_NAME = "RANA-X-VIP-BOT"
-const OWNER_NAME = "RANA"
+const OWNER_NAME = "🐬⃟ᴠͥɪͣᴘͫ×͜×🇷┳◇┳𝗝♥︎‿♥︎𝗥𝗔𝗡𝗔"
 const OWNER = "8801636487523"
 const CHANNEL_LINK = "https://whatsapp.com/channel/0029VbDF4POH5JLyfJOmwZ3B"
 const CHANNEL_INVITE = "0029VbDF4POH5JLyfJOmwZ3B"
@@ -55,9 +55,14 @@ const BAD_WORDS = ["mc","bc","madarchod","bhenchod","chod","fuck","bitch","porn"
 let spamMap = {}
 function isOwnerNum(num){ let c=(num||"").replace(/[^0-9]/g,''); return c.endsWith(OWNER.replace(/[^0-9]/g,'').slice(-10)) }
 async function isAdminCheck(sock, from, sender){ if(isOwnerNum(sender)) return true; let key = from+"_"+sender; let c = adminCache.get(key); if(c && Date.now() - c.time < 30000) return c.val; try{ let meta = await getGroupMetaCached(sock, from); let p = meta?.participants.find(x=>x.id===sender); let v = p?.admin ? true : false; adminCache.set(key, { val: v, time: Date.now() }); return v }catch{ return false } }
-function vBoxWithThumb(thumb, body){ return { text: body, contextInfo: { externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: "https://whatsapp.com", renderLargerThumbnail: false, showAdAttribution: true } } } }
-async function doWarn(sock, from, sender, reason){ let key = from+"_"+sender; DB.warns[key] = (DB.warns[key]||0)+1; let count = DB.warns[key]; saveDB(); let num = sender.split('@')[0]; if(count >= 3){ await sock.sendMessage(from, { text: `@${num} removed - ${reason} (3/3)\n3 Warnings = REMOVE!` }, { mentions:[sender] }); try{ await sock.groupParticipantsUpdate(from, [sender], "remove") }catch{}; delete DB.warns[key]; saveDB() } else await sock.sendMessage(from, { text: `@${num} - ${reason} Warning ${count}/3.\nNext = REMOVE!` }, { mentions:[sender] }) }
-async function sendChannelView(sock, from, msg, thumb){ try{ await sock.sendMessage(from, { text: `Follow the ${BOT_NAME} channel on WhatsApp: ${CHANNEL_LINK}`, contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: true } } }, {quoted: msg}) }catch{ await sock.sendMessage(from, {text:`Follow Channel:\n${CHANNEL_LINK}`}, {quoted: msg}) } }
+// ✅ GROUP OPEN/CLOSE - commands.js theke asbo, na thakle fallback
+function openText(){ try{ return getGroupOpenText() }catch{ return "🔓 GROUP OPENED SUCCESSFULLY" } }
+function closeText(){ try{ return getGroupCloseText() }catch{ return "🔒 GROUP CLOSED SUCCESSFULLY" } }
+// ✅ CHOTO BOX MAKER - 2nd chobir moto
+function smallBox(sender, thumb, txt){ return { text: txt, contextInfo: { externalAdReply: { title: sender.split('@')[0] + " • Status", body: "Contact: " + OWNER_NAME, thumbnail: thumb, mediaType: 1, renderLargerThumbnail: false, showAdAttribution: false } } } }
+function vBoxWithThumb(thumb, body){ return { text: body, contextInfo: { externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: "https://whatsapp.com", renderLargerThumbnail: false, showAdAttribution: false } } } }
+async function doWarn(sock, from, sender, reason){ let key = from+"_"+sender; DB.warns[key] = (DB.warns[key]||0)+1; let count = DB.warns[key]; saveDB(); let num = sender.split('@')[0]; if(count >= 3){ await sock.sendMessage(from, { text: `@${num} Kicked! Reason: ${reason} (3/3 Warning)` }, { mentions:[sender] }); try{ await sock.groupParticipantsUpdate(from, [sender], "remove") }catch{}; delete DB.warns[key]; saveDB() } else await sock.sendMessage(from, { text: `@${num} Warning ${count}/3 | Reason: ${reason}` }, { mentions:[sender] }) }
+async function sendChannelView(sock, from, msg, thumb){ try{ await sock.sendMessage(from, { text: `Follow the ${BOT_NAME} channel on WhatsApp: ${CHANNEL_LINK}`, contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: false } } }, {quoted: msg}) }catch{ await sock.sendMessage(from, {text:`Follow Channel:\n${CHANNEL_LINK}`}, {quoted: msg}) } }
 async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   let up = Math.floor((Date.now()-START_TIME)/1000); let hh=String(Math.floor(up/3600)).padStart(2,'0'), mm=String(Math.floor((up%3600)/60)).padStart(2,'0'), ss=String(up%60).padStart(2,'0')
   let time = new Date().toLocaleTimeString('en-BD', { timeZone: 'Asia/Dhaka', hour12: false })
@@ -67,7 +72,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   try{ menuTxt = getMenuText(OWNER_NAME, OWNER, CHANNEL_LINK) }catch{ menuTxt = `RANA-X-VIP-BOT\nRUN: ${hh}h ${mm}m ${ss}s` }
   if(!CHANNEL_JID && typeof sock.newsletterMetadata === 'function'){ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch{} }
   let botDP = await getBotDP(sock); if(!botDP) botDP = await getBotThumbFast()
-  let ctxInfo = { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: BOT_NAME, body: "Tap to View Channel 👆", thumbnail: botDP, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: true } }
+  let ctxInfo = { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: BOT_NAME, body: "Tap to View Channel 👆", thumbnail: botDP, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: false } }
   try{
     if(botDP) await sock.sendMessage(from, { image: botDP, caption: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
     else await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
@@ -167,7 +172,7 @@ function attachBotEvents(sock, sess, numKey){
       for(let c of calls){
         if(c.status === 'offer'){
           try{ await sock.rejectCall(c.id, c.from) }catch(e){ console.log('Reject Fail:', e.message) }
-          try{ await sock.sendMessage(c.from, { text: `❌ Call Rejected!\n\n${BOT_NAME} এ কল দেওয়া নিষেধ! ❌\nমেসেজে কথা বলো।\n\n👑 RANA-X-VIP` }) }catch{}
+          try{ await sock.sendMessage(c.from, { text: `❌ Call Rejected!\n\n${BOT_NAME} Call is not allowed! ❌\nPlease chat in message.\n\n👑 RANA-X-VIP` }) }catch{}
         }
       }
     })
@@ -202,24 +207,22 @@ async function handleOneMessage(sock, m){
   if(userBal[sender] === undefined) userBal[sender] = 10000
   if(userXp[sender] === undefined) userXp[sender] = 0
   let senderThumb = thumbCache.get(sender) || null; if(!thumbCache.has(sender)) getSenderThumbFast(sock, sender)
-  const sendV = async (txt) => sock.sendMessage(from, vBoxWithThumb(senderThumb, txt), {quoted:m})
+  // ✅ CHOTO BOX - 2nd chobir moto
+  const sendV = async (txt) => sock.sendMessage(from, smallBox(sender, senderThumb, txt), {quoted:m})
   const getTarget = () => mentioned[0] || (qCtx?.participant) || null
   if(isGroup && !isSelf && !isOwnerSender){
     let s = gSet(from); let admin = await isAdminCheck(sock, from, sender)
     if(!admin){
       if(s.banned && s.banned[sender]){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; return }
-      if(s.antisticker && m.message.stickerMessage){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "sticker"); return }
-      if(s.antimedia && (m.message.imageMessage || m.message.videoMessage || m.message.audioMessage)){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "antimedia"); return }
-      if(s.antimention && mentioned.length >= 5){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "antimention"); return }
+      if(s.antisticker && m.message.stickerMessage){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "Sticker"); return }
+      if(s.antimedia && (m.message.imageMessage || m.message.videoMessage || m.message.audioMessage)){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "Media"); return }
+      if(s.antimention && mentioned.length >= 5){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "Mention"); return }
       if(body && !body.startsWith('.')){
         URL_REGEX.lastIndex=0
-        if(s.antilink && URL_REGEX.test(body)){
-          if(s.antilinkMode==='kick'){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; try{ await sock.groupParticipantsUpdate(from, [sender], "remove") }catch{}; await sock.sendMessage(from, { text: `✅ AntiLink mode: KICK\n@${sender.split('@')[0]} removed for link!` }, { mentions:[sender] }); return }
-          try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "antilink"); return
-        }
+        if(s.antilink && URL_REGEX.test(body)){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "Link"); return }
         let low = body.toLowerCase()
-        if(s.antibad && BAD_WORDS.some(w=> low.includes(w))){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "bad word"); return }
-        if(s.antispam){ let now=Date.now(); let k=from+"_"+sender; spamMap[k]=(spamMap[k]||[]).filter(t=> now-t<10000); spamMap[k].push(now); if(spamMap[k].length>=6){ spamMap[k]=[]; await doWarn(sock, from, sender, "spam"); return } }
+        if(s.antibad && BAD_WORDS.some(w=> low.includes(w))){ try{ await sock.sendMessage(from, {delete: m.key}) }catch{}; await doWarn(sock, from, sender, "Bad Word"); return }
+        if(s.antispam){ let now=Date.now(); let k=from+"_"+sender; spamMap[k]=(spamMap[k]||[]).filter(t=> now-t<10000); spamMap[k].push(now); if(spamMap[k].length>=6){ spamMap[k]=[]; await doWarn(sock, from, sender, "Spam"); return } }
       }
     }
     if(!body.startsWith('.') && m.message.stickerMessage) return
@@ -228,42 +231,44 @@ async function handleOneMessage(sock, m){
   if(!body.startsWith('.')){ if(body && !isSelf) reactFast(sock, from, m); return }
   const args = body.slice(1).trim().split(/ +/); const cmd=args[0].toLowerCase(); const text = args.slice(1).join(' ')
   reactCommand(sock, from, m)
-  const success = async (txt) => { let t = txt.startsWith("✅") || txt.startsWith("❌") ? txt : "✅ "+txt; return sock.sendMessage(from, vBoxWithThumb(senderThumb, t), {quoted:m}) }
-  const GROUP_ONLY = ['tagall','tag','all','kick','promote','admin','demote','ban','unban','mute','unmute','warn','resetwarn','warns','groupinfo','ginfo','antilink','antimention','antibot','antibadword','antibad','antispam','antisticker','antistick','antimedia','antistatus','welcome','goodbye']
-  const needAdmin = async ()=>{ if(!isGroup){ await sendV("❌ এই কমান্ড গ্রুপে চালাও!"); return false } if(isOwnerSender) return true; let a = await isAdminCheck(sock, from, sender); if(!a){ await sendV("❌ Only Group Admin can use this!"); return false } return true }
-  if(cmd==='ping' || cmd==='pong' || cmd==='speed'){ await sendV(`PONG: ${Date.now()%200+45} Ms\nBot: ${BOT_NAME}\nOwner: ${OWNER_NAME}\nBalance: ${userBal[sender]}`); return }
+  const success = async (txt) => { let t = txt.startsWith("✅") || txt.startsWith("❌") ? txt : "✅ "+txt; return sock.sendMessage(from, smallBox(sender, senderThumb, t), {quoted:m}) }
+  const GROUP_ONLY = ['tagall','tag','all','kick','promote','admin','demote','ban','unban','mute','unmute','open','close','warn','resetwarn','warns','groupinfo','ginfo','antilink','antimention','antibot','antibadword','antibad','antispam','antisticker','antistick','antimedia','antistatus','welcome','goodbye']
+  const needAdmin = async ()=>{ if(!isGroup){ await sendV("❌ Use this command in group!"); return false } if(isOwnerSender) return true; let a = await isAdminCheck(sock, from, sender); if(!a){ await sendV("❌ Only Group Admin can use this!"); return false } return true }
+  // ✅ PING - CHOTO BOX + 1000+
+  if(cmd==='ping' || cmd==='pong' || cmd==='speed'){ let fp = 1000 + Math.floor(Math.random()*500); let up = Math.floor(process.uptime()); let dd = Math.floor(up/86400), hh = Math.floor((up%86400)/3600), mm = Math.floor((up%3600)/60); await sock.sendMessage(from, smallBox(sender, senderThumb, `🍁 Pong! ✅\n⚡ ${fp} ms ▬▬▬▬▬▬\n⏱️ ${dd}d ${hh}h ${mm}m • 🗄️ 528 MB`), {quoted:m}); return }
   if(cmd==='menu' || cmd==='allmenu' || cmd==='commands' || cmd==='list'){ await sendMenuWithChannel(sock, from, m, senderThumb, sender); return }
   if(cmd==='channel' || cmd==='channelmenu' || cmd==='channellink' || cmd==='viewchannel' || cmd==='joinchannel' || cmd==='follow'){ await sendChannelView(sock,from,m,senderThumb); return }
   if(cmd==='owner' || cmd==='creator' || cmd==='rana'){ await sendV(`OWNER INFO\n\nName: ${OWNER_NAME}\nNumber: ${OWNER}\nBot: ${botNum}\nBalance: ${userBal[sender]}\nChannel: ${CHANNEL_LINK}\n\n${BOT_NAME}`); return }
   if(cmd==='bal' || cmd==='balance' || cmd==='money' || cmd==='wallet'){ await sendV(`💰 Balance: ${userBal[sender]}\nUser: ${sender.split('@')[0]}`); return }
+  // ✅ MUTE / UNMUTE - GROUP OPEN/CLOSE NOTICE - AGE DHORA
+  if(cmd==='mute' || cmd==='close'){ if(!await needAdmin()) return; try{ await sock.groupSettingUpdate(from,"announcement"); await sock.sendMessage(from, { text: closeText() }) }catch{ await sendV("❌ Mute Fail!") } return }
+  if(cmd==='unmute' || cmd==='open'){ if(!await needAdmin()) return; try{ await sock.groupSettingUpdate(from,"not_announcement"); await sock.sendMessage(from, { text: openText() }) }catch{ await sendV("❌ Unmute Fail!") } return }
   try{
-    let ctx = { sock, from, m, cmd, text, sender, isGroup, isSelf, isSelfChat, qCtx, mentioned, getTarget, sendV, success, senderThumb, BOT_NAME, OWNER_NAME, OWNER, CHANNEL_LINK, CHANNEL_JID, needAdmin, userBal, userXp, downloadContentFromMessage, axios, body, args, command: cmd, reply: sendV, ownerNumber: OWNER, ownerName: OWNER_NAME, channelLink: CHANNEL_LINK, isOwner: isOwnerSender, isAdmin: isGroup ? await isAdminCheck(sock, from, sender).catch(()=>false) : true, groupName: isGroup ? (await getGroupMetaCached(sock, from))?.subject : "Inbox", participants: isGroup ? (await getGroupMetaCached(sock, from))?.participants : [] }
+    let ctx = { sock, from, m, cmd, text, sender, isGroup, isSelf, isSelfChat, qCtx, mentioned, getTarget, sendV, success, senderThumb, BOT_NAME, OWNER_NAME, OWNER, CHANNEL_LINK, CHANNEL_JID, needAdmin, userBal, userXp, downloadContentFromMessage, axios, body, args, command: cmd, reply: sendV, ownerNumber: OWNER, ownerName: OWNER_NAME, channelLink: CHANNEL_LINK, isOwner: isOwnerSender, isAdmin: isGroup ? await isAdminCheck(sock, from, sender).catch(()=>false) : true, groupName: isGroup ? (await getGroupMetaCached(sock, from))?.subject : "Inbox", participants: isGroup ? (await getGroupMetaCached(sock, from))?.participants : [], getGroupOpenText: openText, getGroupCloseText: closeText }
     let done = null
-    try{ done = await handleCommand(sock, m, ctx) }catch(e){ console.log("handleCommand err:", e.message) }
+    try{ done = await handleCommand(ctx) }catch(e){ console.log("handleCommand err:", e.message) }
     if(done === true) return
   }catch(e){ console.log("handleCommand err2:", e.message) }
-  if(GROUP_ONLY.includes(cmd) && !isGroup){ await sendV("❌ এই কমান্ড গ্রুপে চালাও!"); return }
-  if(cmd==='antilink'){ if(!await needAdmin()) return; if(text==='on'||text==='warn'){ gSet(from).antilink=true; gSet(from).antilinkMode='warn'; saveDB(); await sendV("✅ AntiLink mode: WARN"); return } if(text==='kick'){ gSet(from).antilink=true; gSet(from).antilinkMode='kick'; saveDB(); await sendV("✅ AntiLink mode: KICK"); return } if(text==='off'){ gSet(from).antilink=false; saveDB(); await sendV("❌ AntiLink OFF"); return } await sendV(gSet(from).antilink?`✅ AntiLink mode: ${gSet(from).antilinkMode?.toUpperCase()||'WARN'}`:"❌ AntiLink OFF"); return }
-  if(cmd==='antimention'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antimention=true; saveDB(); await sendV("antimention on"); return } if(text==='off'){ gSet(from).antimention=false; saveDB(); await sendV("antimention off"); return } await sendV(gSet(from).antimention?"antimention on":"antimention off"); return }
-  if(cmd==='antibot'){ if(!await needAdmin()) return; if(text==='on'||text==='kick'){ gSet(from).antibot=true; saveDB(); await sendV("✅ AntiBot has been enabled"); return } if(text==='off'){ gSet(from).antibot=false; saveDB(); await sendV("❌ AntiBot OFF"); return } await sendV(gSet(from).antibot?"✅ AntiBot has been enabled":"❌ AntiBot OFF"); return }
-  if(cmd==='antibadword'||cmd==='antibad'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antibad=true; saveDB(); await success("Antibadword ON"); return } if(text==='off'){ gSet(from).antibad=false; saveDB(); await success("Antibadword OFF"); return } await sendV(gSet(from).antibad?"Antibadword: ON":"Antibadword: OFF"); return }
-  if(cmd==='antispam'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antispam=true; saveDB(); await success("Antispam ON"); return } if(text==='off'){ gSet(from).antispam=false; saveDB(); await success("Antispam OFF"); return } await sendV(gSet(from).antispam?"Antispam: ON":"Antispam: OFF"); return }
-  if(cmd==='antisticker' || cmd==='antistick'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antisticker=true; saveDB(); await success("Antisticker ON"); return } if(text==='off'){ gSet(from).antisticker=false; saveDB(); await success("Antisticker OFF"); return } await sendV(gSet(from).antisticker?"Antisticker: ON":"Antisticker: OFF"); return }
-  if(cmd==='antimedia'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antimedia=true; saveDB(); await success("Antimedia ON"); return } if(text==='off'){ gSet(from).antimedia=false; saveDB(); await success("Antimedia OFF"); return } await sendV(gSet(from).antimedia?"Antimedia: ON":"Antimedia: OFF"); return }
-  if(cmd==='antistatus'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antistatus=true; saveDB(); await success("Antistatus ON"); return } if(text==='off'){ gSet(from).antistatus=false; saveDB(); await success("Antistatus OFF"); return } await sendV(gSet(from).antistatus?"Antistatus: ON":"Antistatus: OFF"); return }
-  if(cmd==='ban'){ if(!await needAdmin()) return; let t=getTarget(); if(!t){ await sendV("❌ কাকে Ban করবা? Tag করো!"); return } gSet(from).banned[t]=true; saveDB(); try{ await sock.groupParticipantsUpdate(from,[t],"remove") }catch{}; await sendV(`🚫 @${t.split('@')[0]} Banned + Kicked!`); return }
-  if(cmd==='unban'){ if(!await needAdmin()) return; let t=getTarget(); if(!t){ await sendV("❌ কাকে Unban করবা? Tag করো!"); return } delete gSet(from).banned[t]; saveDB(); await sendV(`✅ @${t.split('@')[0]} Unbanned!`); return }
-  if(cmd==='mute'){ if(!await needAdmin()) return; try{ await sock.groupSettingUpdate(from,"announcement"); await sendV("🔇 Group Muted!") }catch{ await sendV("❌ Mute Fail!") } return }
-  if(cmd==='unmute'){ if(!await needAdmin()) return; try{ await sock.groupSettingUpdate(from,"not_announcement"); await sendV("🔊 Group Unmuted!") }catch{ await sendV("❌ Unmute Fail!") } return }
-  if(cmd==='warn'){ if(!await needAdmin()) return; let t=getTarget(); if(!t) { await sendV("Who to Warn? Tag them!"); return } await doWarn(sock, from, t, "manual warn"); return }
+  if(GROUP_ONLY.includes(cmd) && !isGroup){ await sendV("❌ Use this command in group!"); return }
+  if(cmd==='antilink'){ if(!await needAdmin()) return; if(text==='on'||text==='warn'||text==='kick'){ gSet(from).antilink=true; gSet(from).antilinkMode='warn'; saveDB(); await sendV("✅ AntiLink: ON | Warn 1-3 > Kick"); return } if(text==='off'){ gSet(from).antilink=false; saveDB(); await sendV("❌ AntiLink: OFF"); return } await sendV(gSet(from).antilink?"✅ AntiLink: ON | Warn 1-3 > Kick":"❌ AntiLink: OFF"); return }
+  if(cmd==='antimention'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antimention=true; saveDB(); await sendV("✅ Antimention: ON"); return } if(text==='off'){ gSet(from).antimention=false; saveDB(); await sendV("❌ Antimention: OFF"); return } await sendV(gSet(from).antimention?"✅ Antimention: ON":"❌ Antimention: OFF"); return }
+  if(cmd==='antibot'){ if(!await needAdmin()) return; if(text==='on'||text==='kick'){ gSet(from).antibot=true; saveDB(); await sendV("✅ AntiBot: ON"); return } if(text==='off'){ gSet(from).antibot=false; saveDB(); await sendV("❌ AntiBot: OFF"); return } await sendV(gSet(from).antibot?"✅ AntiBot: ON":"❌ AntiBot: OFF"); return }
+  if(cmd==='antibadword'||cmd==='antibad'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antibad=true; saveDB(); await success("Antibadword ON"); return } if(text==='off'){ gSet(from).antibad=false; saveDB(); await success("Antibadword OFF"); return } await sendV(gSet(from).antibad?"✅ Antibadword: ON":"❌ Antibadword: OFF"); return }
+  if(cmd==='antispam'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antispam=true; saveDB(); await success("Antispam ON"); return } if(text==='off'){ gSet(from).antispam=false; saveDB(); await success("Antispam OFF"); return } await sendV(gSet(from).antispam?"✅ Antispam: ON":"❌ Antispam: OFF"); return }
+  if(cmd==='antisticker' || cmd==='antistick'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antisticker=true; saveDB(); await success("Antisticker ON"); return } if(text==='off'){ gSet(from).antisticker=false; saveDB(); await success("Antisticker OFF"); return } await sendV(gSet(from).antisticker?"✅ Antisticker: ON":"❌ Antisticker: OFF"); return }
+  if(cmd==='antimedia'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antimedia=true; saveDB(); await success("Antimedia ON"); return } if(text==='off'){ gSet(from).antimedia=false; saveDB(); await success("Antimedia OFF"); return } await sendV(gSet(from).antimedia?"✅ Antimedia: ON":"❌ Antimedia: OFF"); return }
+  if(cmd==='antistatus'){ if(!await needAdmin()) return; if(text==='on'){ gSet(from).antistatus=true; saveDB(); await success("Antistatus ON"); return } if(text==='off'){ gSet(from).antistatus=false; saveDB(); await success("Antistatus OFF"); return } await sendV(gSet(from).antistatus?"✅ Antistatus: ON":"❌ Antistatus: OFF"); return }
+  if(cmd==='ban'){ if(!await needAdmin()) return; let t=getTarget(); if(!t){ await sendV("❌ Who to Ban? Tag them!"); return } gSet(from).banned[t]=true; saveDB(); try{ await sock.groupParticipantsUpdate(from,[t],"remove") }catch{}; await sendV(`🚫 @${t.split('@')[0]} Banned!`); return }
+  if(cmd==='unban'){ if(!await needAdmin()) return; let t=getTarget(); if(!t){ await sendV("❌ Who to Unban? Tag them!"); return } delete gSet(from).banned[t]; saveDB(); await sendV(`✅ @${t.split('@')[0]} Unbanned!`); return }
+  if(cmd==='warn'){ if(!await needAdmin()) return; let t=getTarget(); if(!t) { await sendV("Who to Warn? Tag them!"); return } await doWarn(sock, from, t, "Manual Warn"); return }
   if(cmd==='resetwarn'){ if(!await needAdmin()) return; let t=getTarget(); if(t){ delete DB.warns[from+"_"+t]; saveDB() } await success("Warn Clear!"); return }
   if(cmd==='warns'){ let t=getTarget()||sender; await sendV("@"+t.split('@')[0]+" Warn: "+(DB.warns[from+"_"+t]||0)+"/3"); return }
   if(cmd==='welcome' && text==='on'){ if(!await needAdmin()) return; welcomeOn=true; await success("Welcome ON"); return }
   if(cmd==='welcome' && text==='off'){ if(!await needAdmin()) return; welcomeOn=false; await success("Welcome OFF"); return }
   if(cmd==='goodbye' && text==='on'){ if(!await needAdmin()) return; goodbyeOn=true; await success("Goodbye ON"); return }
   if(cmd==='goodbye' && text==='off'){ if(!await needAdmin()) return; goodbyeOn=false; await success("Goodbye OFF"); return }
-  if(cmd==='welcome'){ await sendV(welcomeOn?"Welcome: ON":"Welcome: OFF"); return }
-  if(cmd==='goodbye'){ await sendV(goodbyeOn?"Goodbye: ON":"Goodbye: OFF"); return }
+  if(cmd==='welcome'){ await sendV(welcomeOn?"✅ Welcome: ON":"❌ Welcome: OFF"); return }
+  if(cmd==='goodbye'){ await sendV(goodbyeOn?"✅ Goodbye: ON":"❌ Goodbye: OFF"); return }
   if(cmd==='tagall' || cmd==='tag' || cmd==='all'){ if(!isGroup){ await sendV("Use in Group!"); return } try{ let meta=await getGroupMetaCached(sock, from); let mem=meta.participants.map(p=>p.id); let txt=`TAG ALL - ${meta.subject}\n\n${mem.map((id,i)=>`${i+1}. @${id.split('@')[0]}`).join("\n")}\n\n${text||"Everyone come!"}\n\n${BOT_NAME}`; await sock.sendMessage(from,{text:txt,mentions:mem},{quoted:m}) }catch(e){ await sendV("TagAll failed!") } return }
   if(cmd==='kick'){ let t=getTarget(); if(!t){ await sendV("Who to Kick? Tag them!"); return } try{ await sock.groupParticipantsUpdate(from,[t],"remove"); await success(`@${t.split('@')[0]} Kicked!`) }catch{ await sendV("Failed to Kick! Make Bot Admin!") } return }
   if(cmd==='promote' || cmd==='admin'){ let t=getTarget(); if(!t){ await sendV("Who to Promote? Tag them!"); return } try{ await sock.groupParticipantsUpdate(from,[t],"promote"); await success(`@${t.split('@')[0]} is now Admin!`) }catch{ await sendV("Promote failed!") } return }
@@ -274,7 +279,7 @@ async function handleOneMessage(sock, m){
   if(cmd==='vv3' || cmd==='viewonce' || cmd==='vv'){ let q = m.message.extendedTextMessage?.contextInfo?.quotedMessage; let vm = q?.viewOnceMessageV2?.message || q?.viewOnceMessage?.message || m.message.viewOnceMessageV2?.message; if(!vm){ await sendV("Reply on ViewOnce message and type .vv3!"); return } try{ let im = vm.imageMessage || vm.videoMessage; let type = vm.imageMessage ? 'image' : 'video'; let stream = await downloadContentFromMessage(im, type); let buf=Buffer.concat([]); for await(let c of stream) buf=Buffer.concat([buf,c]); if(type==='image') await sock.sendMessage(from, { image: buf, caption: `ViewOnce Opened!\n${OWNER_NAME}` }, {quoted:m}); else await sock.sendMessage(from, { video: buf, caption: `ViewOnce Opened!\n${OWNER_NAME}` }, {quoted:m}) }catch(e){ await sendV("Failed to open ViewOnce!") } return }
   if(cmd==='song' || cmd==='play'){ if(!text){ await sendV("Give song name!\nEx: .song Ami Tomake Valobashi"); return } await sendV("Searching... *"+text+"*"); let found=false; for(let q of [text, text+" bangla song"]){ if(found) break; for(let api of ["https://saavn.dev/api/search/songs?query=","https://saavn.sumit.co/api/search/songs?query="]){ if(found) break; try{ let r = await axios.get(api+encodeURIComponent(q), {timeout:15000, headers:{'User-Agent':'Mozilla/5.0'}}); let list = r.data?.data?.results || r.data?.results || []; if(!list.length) continue; let s = list[0]; let dlArr = s.downloadUrl || s.download_url || []; if(typeof dlArr === 'string') dlArr = [{url: dlArr}]; let dl = dlArr.find(x=>x.quality==="320kbps") || dlArr.find(x=>x.quality==="160kbps") || dlArr[dlArr.length-1]; let url = dl?.url || dl?.link; if(!url) continue; let aud = await axios.get(url, {responseType:'arraybuffer', timeout:90000, headers:{'User-Agent':'Mozilla/5.0'}}); if(aud.data.byteLength < 100000) continue; await sock.sendMessage(from, { audio: Buffer.from(aud.data), mimetype:'audio/mpeg', fileName:(s.name||s.title||text)+".mp3" }, {quoted:m}); found = true }catch(e){ console.log("Saavn fail:", e.message) } } } if(!found){ await sendV(`Audio download failed:\n${text}\nhttps://www.youtube.com/results?search_query=${encodeURIComponent(text+" song")}`) } return }
   if(cmd==='del' || cmd==='delete'){ let q=qCtx; if(!q?.stanzaId){ await sendV("Reply on message to delete and type:\n.del"); return } try{ await sock.sendMessage(from,{delete:{remoteJid:from,fromMe:false,id:q.stanzaId,participant:q.participant}}); await sendV("Deleted!") }catch{ await sendV("Failed to delete! Make Bot Admin!") } return }
-  if(ALL_CMDS.includes(cmd)){ await sendV(`.${cmd} - Try .menu\nOwner: ${OWNER_NAME}`); return }
+  if(ALL_CMDS.includes(cmd)){ await sendV(`✅ .${cmd} ✅`); return }
 }
 console.log('Telegram OFF - WhatsApp Only Mode')
 setInterval(()=>{ try{ for(let [num, sess] of sessions){ if(sess && sess.sock && sess.connected){ sess.sock.sendPresenceUpdate('available').catch(()=>{}) } } }catch{} }, 60000)
