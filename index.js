@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - V42 - MacOS Chrome - WhatsApp 100% Chine =====
+// ===== RANA-X-VIP-BOT - V43 - Desktop Mac + Connection Closed FIX =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -19,8 +19,8 @@ const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
 const creatingSockets = new Set()
-// ✅ V42 - MacOS Chrome - WhatsApp 100% chine - Ubuntu/Windows bad
-const BROWSER = Browsers.macOS("Chrome")
+// ✅ V43 - Desktop Mac - WhatsApp 100% chine
+const BROWSER = Browsers.macOS("Desktop")
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
   if(_cachedVersion && Date.now() - _cachedAt < 3600000) return _cachedVersion
@@ -90,7 +90,7 @@ async function createBotSocket(numKey){
     return { sock, sess, alreadyRegistered: !!state.creds.registered }
   } finally { creatingSockets.delete(numKey) }
 }
-// ✅ V42 - PAIR SOCKET ALADA - Reconnect / Delete NAI
+// ✅ V43 - PAIR SOCKET - Close holeo delete hobe na, wait korbe
 async function createPairingSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
@@ -99,13 +99,17 @@ async function createPairingSocket(numKey){
   sock.ev.on('creds.update', saveCreds)
   let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false, isPairing: true }
   sessions.set(numKey, sess)
-  sock.ev.on('connection.update', async (u)=>{
-    if(u.qr){ sess.qr = u.qr; qrData = u.qr }
-    if(u.connection==='open'){ sess.connected = true; sess.isPairing = false; sess.retry = 0; attachBotEvents(sock, sess, numKey) }
+  sess._ready = new Promise((resolve)=>{
+    let done = false
+    let to = setTimeout(()=>{ if(!done){ done=true; resolve(false) } }, 15000)
+    sock.ev.on('connection.update', (u)=>{
+      if(u.qr){ sess.qr = u.qr; qrData = u.qr }
+      if(u.connection==='open'){ sess.connected = true; sess.isPairing = false; sess.retry = 0; if(!done){ done=true; clearTimeout(to); resolve(true) } attachBotEvents(sock, sess, numKey) }
+    })
   })
   return { sock, sess }
 }
-// ✅ V42 - Pair - MacOS + Fresh
+// ✅ V43 - Connection Closed FIX - Mora socket e Code chabo na
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে...')
@@ -113,12 +117,28 @@ async function getPairCode(raw){
   try{
     let sess = sessions.get(raw)
     if(sess && sess.connected) throw new Error('Already CONNECTED! .ball লিখো')
-    if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw); await new Promise(r=>setTimeout(r, 1500)) }
-    let { sock } = await createPairingSocket(raw)
-    await new Promise(r=>setTimeout(r, 1000))
+    if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw); await new Promise(r=>setTimeout(r, 2000)) }
+    try{ let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+raw+'/creds.json','utf8')) }catch{}; if(st && st.registered && st.me && !st.me.id){ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) } }catch{}
     let code = null, lastErr = null
-    for(let i=0;i<2;i++){
-      try{ code = await sock.requestPairingCode(raw); if(code) break }catch(e){ lastErr = e; console.log('Pair try '+i+' fail: '+e.message); await new Promise(r=>setTimeout(r, 2000)) }
+    for(let attempt=0; attempt<2; attempt++){
+      try{
+        let { sock, sess: cur } = await createPairingSocket(raw)
+        console.log('Pair socket banano, WhatsApp connect er wait... attempt ' + attempt)
+        await new Promise(r=>setTimeout(r, 8000))
+        if(!cur.sock || cur.sock.ws?.readyState === 3){
+          console.log('Socket closed before code, notun banabo...')
+          try{ cur.sock.end() }catch{}; sessions.delete(raw)
+          await new Promise(r=>setTimeout(r, 2000))
+          continue
+        }
+        code = await cur.sock.requestPairingCode(raw)
+        if(code) break
+      }catch(e){
+        lastErr = e
+        console.log('Pair try '+attempt+' fail: '+e.message)
+        try{ sessions.get(raw)?.sock?.end() }catch{}; sessions.delete(raw)
+        await new Promise(r=>setTimeout(r, 3000))
+      }
     }
     if(!code) throw lastErr || new Error('WhatsApp ব্যস্ত, 1 মিনিট পরে আবার চেষ্টা করো')
     let fin = sessions.get(raw)
