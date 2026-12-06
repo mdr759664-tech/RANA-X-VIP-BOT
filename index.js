@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - V41 FINAL - UBUNTU FEROT + PAIR SOCKET ALADA =====
+// ===== RANA-X-VIP-BOT - V42 - MacOS Chrome - WhatsApp 100% Chine =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -19,8 +19,8 @@ const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
 const creatingSockets = new Set()
-// ✅ V41 - UBUNTU FEROT - WhatsApp Ubuntu rei chine, Windows e vul korsilam
-const BROWSER = Browsers.ubuntu("Chrome")
+// ✅ V42 - MacOS Chrome - WhatsApp 100% chine - Ubuntu/Windows bad
+const BROWSER = Browsers.macOS("Chrome")
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
   if(_cachedVersion && Date.now() - _cachedAt < 3600000) return _cachedVersion
@@ -90,7 +90,7 @@ async function createBotSocket(numKey){
     return { sock, sess, alreadyRegistered: !!state.creds.registered }
   } finally { creatingSockets.delete(numKey) }
 }
-// ✅ V41 - PAIR SOCKET ALADA - Reconnect / Delete NAI
+// ✅ V42 - PAIR SOCKET ALADA - Reconnect / Delete NAI
 async function createPairingSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
@@ -105,7 +105,7 @@ async function createPairingSocket(numKey){
   })
   return { sock, sess }
 }
-// ✅ V41 - Pair - Ubuntu + Fresh
+// ✅ V42 - Pair - MacOS + Fresh
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে...')
