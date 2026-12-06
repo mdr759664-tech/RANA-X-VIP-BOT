@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - V39 FULL FILE - CHECKED - WINDOWS CHROME + FRESH SOCKET =====
+// ===== RANA-X-VIP-BOT - V40 - PAIR SOCKET ALADA - NO RECONNECT DURING PAIR =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -19,7 +19,6 @@ const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
 const creatingSockets = new Set()
-// ✅ V39 - Ubuntu BLOCK - Windows Chrome diye Pair hobe
 const BROWSER = Browsers.windows("Chrome")
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
@@ -74,9 +73,9 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg}) }
 }
-// ===== LOGIN - V39 - WINDOWS CHROME + FRESH SOCKET - NO REUSE =====
+// ===== BOT SOCKET - NORMAL - Full Events =====
 async function createBotSocket(numKey){
-  if(creatingSockets.has(numKey)) throw new Error('Socket already creating, ektu darao...')
+  if(creatingSockets.has(numKey)) throw new Error('Socket already creating...')
   creatingSockets.add(numKey)
   try{
     if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
@@ -90,25 +89,38 @@ async function createBotSocket(numKey){
     return { sock, sess, alreadyRegistered: !!state.creds.registered }
   } finally { creatingSockets.delete(numKey) }
 }
-// ✅ V39 - FRESH SOCKET - Reuse korbo na, puran folder delete kore notun banabo
+// ✅ V40 - PAIR SOCKET ALADA - Ekhane kono Reconnect / Delete NAI - etai main fix
+async function createPairingSocket(numKey){
+  if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
+  const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
+  const version = await getLatestVersion()
+  const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: false, retryRequestOnTimeout: true, maxMsgRetryCount: 2, keepAliveIntervalMs: 30000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, msgRetryCounterCache: msgRetryCounterCache, shouldSyncHistoryMessage: ()=>false, shouldIgnoreJid: (jid)=> jid==='status@broadcast', getMessage: async ()=> undefined })
+  sock.ev.on('creds.update', saveCreds)
+  let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false, isPairing: true }
+  sessions.set(numKey, sess)
+  // ✅ Pair socket e sudhu QR save hobe, Close hole kichu delete / reconnect hobe NA
+  sock.ev.on('connection.update', async (u)=>{
+    if(u.qr){ sess.qr = u.qr; qrData = u.qr }
+    if(u.connection==='open'){ sess.connected = true; sess.isPairing = false; sess.retry = 0; attachBotEvents(sock, sess, numKey) }
+  })
+  return { sock, sess }
+}
+// ✅ V40 - Pair - Fresh, No Reconnect
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে...')
-  if(creatingSockets.has(raw)) throw new Error('একটু দাঁড়াও, Socket বানাইতেছি...')
   pairingLocks.set(raw, true)
   try{
     let sess = sessions.get(raw)
     if(sess && sess.connected) throw new Error('Already CONNECTED! .ball লিখো')
-    // ✅ Puran socket + folder - 2 tai fele dao, naile number mismatch asbe
+    // Puran socket bondho - kintu folder ekhon delete korbo na, Pair socket nijei handle korbe
     if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw); await new Promise(r=>setTimeout(r, 1500)) }
-    try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
-    await new Promise(r=>setTimeout(r, 500))
-    let { sock } = await createBotSocket(raw)
-    let cur = sessions.get(raw); if(cur) cur.isPairing = true
-    // ✅ Socket WhatsApp er sathe connect hote 2 sec dao, tarpor Code chao
-    await new Promise(r=>setTimeout(r, 2000))
+    // ✅ Pair socket - Reconnect chara
+    let { sock } = await createPairingSocket(raw)
+    // ✅ Socket ke WhatsApp er sathe hate 1 sec dao
+    await new Promise(r=>setTimeout(r, 1000))
     let code = null, lastErr = null
-    for(let i=0;i<3;i++){
+    for(let i=0;i<2;i++){
       try{
         code = await sock.requestPairingCode(raw)
         if(code) break
@@ -118,10 +130,10 @@ async function getPairCode(raw){
         await new Promise(r=>setTimeout(r, 2000))
       }
     }
+    if(!code) throw lastErr || new Error('WhatsApp ব্যস্ত, 1 মিনিট পরে আবার চেষ্টা করো')
+    // ✅ Code pawar pore socket 2 min bachbe
     let fin = sessions.get(raw)
-    // ✅ Code pawar pore 2 min socket bachbe, jate tumi code dite paro
     if(fin){ setTimeout(()=>{ if(sessions.get(raw)===fin) fin.isPairing = false }, 120000) }
-    if(!code) { if(fin) fin.isPairing = false; throw lastErr || new Error('WhatsApp ব্যস্ত, 1 মিনিট পরে আবার চেষ্টা করো') }
     return code.replace(/-/g,'')
   } finally {
     pairingLocks.delete(raw)
@@ -155,6 +167,7 @@ async function startBot(number){
   return sessions.get(numKey)
 }
 function attachBotEvents(sock, sess, numKey){
+    if(sock._rXAttached) return; sock._rXAttached = true
     sock.ev.on('connection.update', async (u) => {
       const { connection, lastDisconnect, qr } = u; if(qr){ sess.qr = qr; qrData = qr }
       if(connection==='close'){
