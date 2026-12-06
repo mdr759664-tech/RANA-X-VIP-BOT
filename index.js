@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - V44 FINAL FIXED =====
+// ===== RANA-X-VIP-BOT - V45 - Google Chrome (Windows) - 100% Chine =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -19,8 +19,8 @@ const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
 const creatingSockets = new Set()
-// ✅ V44 - Desktop Mac
-const BROWSER = Browsers.macOS("Desktop")
+// ✅ V45 - Google Chrome (Windows) - Linked Devices e "Google Chrome" dekhabe - WhatsApp 100% chine
+const BROWSER = Browsers.windows("Chrome")
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
   if(_cachedVersion && Date.now() - _cachedAt < 3600000) return _cachedVersion
@@ -74,7 +74,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg}) }
 }
-// ===== BOT SOCKET - 1 TA SOCKET, DUPLICATE NAI =====
+// ===== BOT SOCKET - NORMAL =====
 async function createBotSocket(numKey){
   if(creatingSockets.has(numKey)) throw new Error('Socket already creating...')
   creatingSockets.add(numKey)
@@ -90,7 +90,7 @@ async function createBotSocket(numKey){
     return { sock, sess, alreadyRegistered: !!state.creds.registered }
   } finally { creatingSockets.delete(numKey) }
 }
-// ✅ V44 - PAIR SOCKET - 1 bar attach, duplicate event nai
+// ✅ V45 - PAIR SOCKET - Google Chrome
 async function createPairingSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
@@ -99,51 +99,43 @@ async function createPairingSocket(numKey){
   sock.ev.on('creds.update', saveCreds)
   let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false, isPairing: true }
   sessions.set(numKey, sess)
-  // ✅ V44 - Socket khullei signal dibo, 8 sec ghumabo na
   sess._connecting = new Promise((resolve)=>{
     let done = false
     let to = setTimeout(()=>{ if(!done){ done=true; resolve('timeout') } }, 15000)
-    const handler = (u)=>{
+    sock.ev.on('connection.update', (u)=>{
       if(u.qr){ sess.qr = u.qr; qrData = u.qr }
       if(u.connection==='connecting' && !done){ done=true; clearTimeout(to); resolve('connecting') }
       if(u.connection==='open' && !done){ done=true; clearTimeout(to); resolve('open') }
       if(u.connection==='close' && !done){ done=true; clearTimeout(to); resolve('close') }
-    }
-    sock.ev.on('connection.update', handler)
+    })
   })
   return { sock, sess }
 }
-// ✅ V44 - FIXED Pair - Socket connecting hoilei Code chabo, mora socket e na
+// ✅ V45 - Pair - Already Google Chrome Active thakle Pair nibe na, age Logout korte bolbe
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে...')
   pairingLocks.set(raw, true)
   try{
     let sess = sessions.get(raw)
-    if(sess && sess.connected) throw new Error('Already CONNECTED! .ball লিখো')
+    if(sess && sess.connected) throw new Error('Already CONNECTED as Google Chrome! .ball লিখো, Pair লাগবো না')
+    // ✅ Age theke registered thakle bujho Already Linked - nosto creds nailei Pair
+    try{ let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+raw+'/creds.json','utf8')) }catch{}; if(st && st.registered && st.me && st.me.id){ throw new Error('Already Linked as Google Chrome! Phone e Linked Devices > Google Chrome > Log Out kore tarpor abar Pair dao') } if(st && st.registered && st.me && !st.me.id){ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) } }catch(e){ if(e.message.includes('Already Linked')) throw e }
     if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw); await new Promise(r=>setTimeout(r, 2000)) }
-    // ✅ Puran nosto creds thakle fele dao
-    try{ let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+raw+'/creds.json','utf8')) }catch{}; if(st && st.registered && st.me && !st.me.id){ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) } }catch{}
     let code = null, lastErr = null
     for(let attempt=0; attempt<3; attempt++){
       try{
         let { sock, sess: cur } = await createPairingSocket(raw)
-        console.log('V44 Pair socket banano, connecting wait... attempt ' + attempt)
+        console.log('V45 Google Chrome socket, connecting wait... attempt ' + attempt)
         let st = await cur._connecting
-        console.log('V44 Socket status: ' + st)
-        if(st === 'close'){
-          console.log('Socket agei close, notun banabo...')
-          try{ sock.end() }catch{}; sessions.delete(raw)
-          await new Promise(r=>setTimeout(r, 3000))
-          continue
-        }
-        // ✅ Connecting / Open hoilei sathe sathe Code chao - deri korle WhatsApp kate dey
+        console.log('V45 Socket status: ' + st)
+        if(st === 'close'){ try{ sock.end() }catch{}; sessions.delete(raw); await new Promise(r=>setTimeout(r, 3000)); continue }
         code = await sock.requestPairingCode(raw)
-        console.log('V44 Pair Code pelo: ' + code)
+        console.log('V45 Pair Code pelo: ' + code)
         if(code) break
       }catch(e){
         lastErr = e
-        console.log('V44 Pair try '+attempt+' fail: '+e.message)
+        console.log('V45 Pair try '+attempt+' fail: '+e.message)
         try{ sessions.get(raw)?.sock?.end() }catch{}; sessions.delete(raw)
         await new Promise(r=>setTimeout(r, 3000))
       }
@@ -324,9 +316,7 @@ async function handleOneMessage(sock, m){
 console.log('Telegram OFF - WhatsApp Only Mode')
 setInterval(()=>{ try{ for(let [num, sess] of sessions){ if(sess && sess.sock && sess.connected){ sess.sock.sendPresenceUpdate('available').catch(()=>{}) } } }catch{} }, 60000)
 setInterval(()=>{ console.log('RANA-X-VIP-BOT Alive - 24H - Connected: '+sessions.size) }, 600000)
-// ✅ V44 - Wakeup - Pair cholle Socket banabe na, ar 1 bar e banabe
 let _wakeupRunning = false
 setInterval(async()=>{ if(_wakeupRunning) return; _wakeupRunning = true; try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')) continue; if(pairingLocks.get(f)) continue; if(creatingSockets.has(f)) continue; let s=sessions.get(f); if(!s || !s.connected){ let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered && !sessions.get(f)?.isPairing){ console.log('AUTO WAKEUP: '+f); await startBot(f) } } } } }catch{} finally{ _wakeupRunning = false } }, 300000)
-// ✅ V44 - Auto Start - 1 bar, registered thaklei start, naile QR/Pair er jonno wait
 let _autoStarted = false
-app.listen(process.env.PORT||3000, ()=>{ console.log('RANA-X-VIP-BOT running - '+ALL_CMDS.length+' Commands - 24H - V44 READY'); if(_autoStarted) return; _autoStarted = true; setTimeout(async()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; if(pairingLocks.get(f)) continue; let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered){ console.log('AUTO START BOT: '+f); await startBot(f) } } } }catch(e){ console.log('AutoStart Err: '+e.message) } }, 2000) })
+app.listen(process.env.PORT||3000, ()=>{ console.log('RANA-X-VIP-BOT running - '+ALL_CMDS.length+' Commands - 24H - V45 Google Chrome READY'); if(_autoStarted) return; _autoStarted = true; setTimeout(async()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; if(pairingLocks.get(f)) continue; let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered){ console.log('AUTO START BOT: '+f); await startBot(f) } } } }catch(e){ console.log('AutoStart Err: '+e.message) } }, 2000) })
