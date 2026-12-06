@@ -1,11 +1,10 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V32 - PAIR CODE DIRECT FIX - LOGIN HAT DEWA HOY NAI =====
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers, makeInMemoryStore } = require('@whiskeysockets/baileys')
+// ===== RANA-X-VIP-BOT - V34 - V29 LOGIN HUBOHU FIRAI DILAM + BALL + BAD MAC =====
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
 const P = require('pino')
 const fs = require('fs')
 const axios = require('axios')
-// ✅ V32 - V27 SAJANO commands.js LINK - LOGIN E HAT DEWA HOY NAI
 const { CATS, ALL_CMDS, MENU, getMenuText, getCatMenu, EMOJIS, handleCommand, getWelcomeText, getGoodbyeText, getConnectNotice, getGroupOpenText, getGroupCloseText } = require('./commands')
 const BOT_NAME = "RANA-X-VIP-BOT"
 const OWNER_NAME = "🐬⃟ᴠͥɪͣᴘͫ×͜×🇷┳◇┳𝗝♥︎‿♥︎𝗥𝗔𝗡𝗔"
@@ -14,9 +13,8 @@ const CHANNEL_LINK = "https://whatsapp.com/channel/0029VbDF4POH5JLyfJOmwZ3B"
 const CHANNEL_INVITE = "0029VbDF4POH5JLyfJOmwZ3B"
 let CHANNEL_JID = ""
 const START_TIME = Date.now()
-// ✅ FIX 1 - Bad MAC / Decrypt / Connection Closed e bot crash korbe na
-process.on('unhandledRejection', e=>{ let m=(e?.message||'').toString(); if(m.includes('Bad MAC')||m.includes('decrypt')||m.includes('Session')||m.includes('Connection Closed')||m.includes('Connection')) return; console.log('Ignore: '+m) })
-process.on('uncaughtException', e=>{ let m=(e?.message||'').toString(); if(m.includes('Bad MAC')||m.includes('decrypt')||m.includes('Session')||m.includes('Connection Closed')||m.includes('Connection')) return; console.log('Ignore: '+m) })
+process.on('unhandledRejection', e=>{ let m=(e?.message||'').toString(); if(m.includes('Bad MAC')||m.includes('decrypt')||m.includes('Session')) return; console.log('Ignore: '+m) })
+process.on('uncaughtException', e=>{ let m=(e?.message||'').toString(); if(m.includes('Bad MAC')||m.includes('decrypt')||m.includes('Session')) return; console.log('Ignore: '+m) })
 const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
@@ -60,14 +58,10 @@ async function isAdminCheck(sock, from, sender){ if(isOwnerNum(sender)) return t
 function openText(){ try{ return getGroupOpenText() }catch{ return "🔓 GROUP OPENED SUCCESSFULLY" } }
 function closeText(){ try{ return getGroupCloseText() }catch{ return "🔒 GROUP CLOSED SUCCESSFULLY" } }
 function smallBox(sender, thumb, txt){ return { text: txt, contextInfo: { externalAdReply: { title: sender.split('@')[0] + " • Status", body: "Contact: " + OWNER_NAME, thumbnail: thumb, mediaType: 1, renderLargerThumbnail: false, showAdAttribution: false } } } }
-function vBoxWithThumb(thumb, body){ return { text: body, contextInfo: { externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: "https://whatsapp.com", renderLargerThumbnail: false, showAdAttribution: false } } } }
 async function doWarn(sock, from, sender, reason){ let key = from+"_"+sender; DB.warns[key] = (DB.warns[key]||0)+1; let count = DB.warns[key]; saveDB(); let num = sender.split('@')[0]; if(count >= 3){ await sock.sendMessage(from, { text: `@${num} Kicked! Reason: ${reason} (3/3 Warning)` }, { mentions:[sender] }); try{ await sock.groupParticipantsUpdate(from, [sender], "remove") }catch{}; delete DB.warns[key]; saveDB() } else await sock.sendMessage(from, { text: `@${num} Warning ${count}/3 | Reason: ${reason}` }, { mentions:[sender] }) }
 async function sendChannelView(sock, from, msg, thumb){ try{ await sock.sendMessage(from, { text: `Follow the ${BOT_NAME} channel on WhatsApp: ${CHANNEL_LINK}`, contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: false } } }, {quoted: msg}) }catch{ await sock.sendMessage(from, {text:`Follow Channel:\n${CHANNEL_LINK}`}, {quoted: msg}) } }
 async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   let up = Math.floor((Date.now()-START_TIME)/1000); let hh=String(Math.floor(up/3600)).padStart(2,'0'), mm=String(Math.floor((up%3600)/60)).padStart(2,'0'), ss=String(up%60).padStart(2,'0')
-  let time = new Date().toLocaleTimeString('en-BD', { timeZone: 'Asia/Dhaka', hour12: false })
-  let mem = Math.round(process.memoryUsage().heapUsed/1024/1024)
-  let userName = sender ? sender.split('@')[0] : "User"
   let menuTxt = ""
   try{ menuTxt = getMenuText(OWNER_NAME, OWNER, CHANNEL_LINK) }catch{ menuTxt = `RANA-X-VIP-BOT\nRUN: ${hh}h ${mm}m ${ss}s` }
   if(!CHANNEL_JID && typeof sock.newsletterMetadata === 'function'){ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch{} }
@@ -78,7 +72,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg}) }
 }
-// ===== LOGIN - V32 HUBOHU - HAT DEWA HOY NAI =====
+// ===== LOGIN - V29 HUBOHU - EKHANE AR HAT DEBO NA =====
 async function createBotSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
@@ -90,7 +84,7 @@ async function createBotSocket(numKey){
   attachBotEvents(sock, sess, numKey)
   return { sock, sess, alreadyRegistered: !!state.creds.registered }
 }
-// ✅✅ V32 - PAIR CODE DIRECT - NO WAIT - EKHANEI MAIN FIX
+// ✅ V29 LOGIN HUBOHU - Session delete kore na, QR er jonno 12 sec wait kore, tarpor code chay
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে...')
@@ -98,23 +92,34 @@ async function getPairCode(raw){
   try{
     let sess = sessions.get(raw)
     if(sess && sess.sock){
-      try{ sess.sock.end() }catch{}
-      sessions.delete(raw)
+      if(sess.connected) throw new Error('Already CONNECTED!')
+      let code = await sess.sock.requestPairingCode(raw)
+      return code.replace(/-/g,'')
     }
-    try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
-    let { sock } = await createBotSocket(raw)
-    let code = null
-    for(let i=0;i<3;i++){
-      try{
-        code = await sock.requestPairingCode(raw)
-        if(code) break
-      }catch(e){
-        console.log('Pair try '+i+' fail: '+e.message)
-        await new Promise(r=>setTimeout(r, 2000))
-        if(i===2) throw e
+    let { sock, alreadyRegistered } = await createBotSocket(raw)
+    if(alreadyRegistered){
+      let s2 = sessions.get(raw)
+      if(s2 && !s2.connected){
+        try{ sock.end() }catch{}; sessions.delete(raw)
+        try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
+        let r2 = await createBotSocket(raw)
+        sock = r2.sock
+      } else {
+        throw new Error('Already paired! Bot is connecting...')
       }
     }
-    if(!code) throw new Error('WhatsApp ব্যস্ত, 1 মিনিট পরে আবার চেষ্টা করো')
+    await new Promise((resolve)=>{
+      let done = false
+      let timer = setTimeout(()=>{ if(!done){ done = true; resolve() } }, 12000)
+      let onUp = (u)=>{
+        if(u.qr) qrData = u.qr
+        if(u.qr && !done){ done = true; clearTimeout(timer); try{ sock.ev.off('connection.update', onUp) }catch{}; resolve() }
+        if(u.connection==='open' && !done){ done = true; clearTimeout(timer); try{ sock.ev.off('connection.update', onUp) }catch{}; resolve() }
+      }
+      sock.ev.on('connection.update', onUp)
+    })
+    let code = await sock.requestPairingCode(raw)
+    if(!code) throw new Error('WhatsApp ব্যস্ত, 20 সেকেন্ড পরে আবার চেষ্টা করো')
     return code.replace(/-/g,'')
   } finally { pairingLocks.delete(raw) }
 }
@@ -139,10 +144,7 @@ app.get('/wakeup', async (req,res)=>{ try{ if(fs.existsSync('./sessions')){ for(
 async function startBot(number){
   let numKey = cleanNumber(number) || "default"
   let existing = sessions.get(numKey)
-  if(existing && existing.sock){
-    if(existing.connected) return existing
-    return existing
-  }
+  if(existing && existing.sock){ if(existing.connected) return existing; return existing }
   await createBotSocket(numKey)
   return sessions.get(numKey)
 }
@@ -159,12 +161,7 @@ function attachBotEvents(sock, sess, numKey){
     })
     sock.ev.on('call', async (calls) => {
       if(callRejectOn === false || globalThis.__callReject === false) return
-      for(let c of calls){
-        if(c.status === 'offer'){
-          try{ await sock.rejectCall(c.id, c.from) }catch(e){ console.log('Reject Fail:', e.message) }
-          try{ await sock.sendMessage(c.from, { text: `❌ Call Rejected!\n\n${BOT_NAME} Call is not allowed! ❌\nPlease chat in message.\n\n👑 RANA-X-VIP` }) }catch{}
-        }
-      }
+      for(let c of calls){ if(c.status === 'offer'){ try{ await sock.rejectCall(c.id, c.from) }catch(e){ console.log('Reject Fail:', e.message) } try{ await sock.sendMessage(c.from, { text: `❌ Call Rejected!\n\n${BOT_NAME} Call is not allowed! ❌\nPlease chat in message.\n\n👑 RANA-X-VIP` }) }catch{} } }
     })
     sock.ev.on('group-participants.update', async (anu) => {
       try{
@@ -238,29 +235,11 @@ async function handleOneMessage(sock, m){
   const GROUP_ONLY = ['tagall','tag','all','kick','promote','admin','demote','ban','unban','mute','unmute','open','close','warn','resetwarn','warns','groupinfo','ginfo','antilink','antimention','antibot','antibadword','antibad','antispam','antisticker','antistick','antimedia','antistatus','welcome','goodbye']
   const needAdmin = async ()=>{ if(!isGroup){ await sendV("❌ Use this command in group!"); return false } if(isOwnerSender) return true; let a = await isAdminCheck(sock, from, sender); if(!a){ await sendV("❌ Only Group Admin can use this!"); return false } return true }
   if(cmd==='ball' || cmd==='bol' || cmd==='b' || cmd==='ballkhel' || cmd==='cricket'){
-    let balls = [
-      "⚪ BALL - DOT BALL! Kono run nai! 😴",
-      "🏏 BALL - 1 RUN! Single niye strike change! 🏃",
-      "🏏 BALL - 2 RUN! Valo running! 🔥",
-      "🏏 BALL - 3 RUN! Super running! 💪",
-      "💥 BALL - FOUR! 4 RUN! Chokka! 🎉",
-      "🔥🔥 BALL - SIX! 6 RUN! Bishal chokka! 🚀",
-      "😱 BALL - OUT! WICKET GONE! Bowled! 🎯",
-      "⚡ BALL - WIDE BALL! Extra run! 😂",
-      "😎 BALL - NO BALL + FREE HIT! Moja! 🎁",
-      "👑 BALL - Yorker! Batsman beche gelo! 🛡️",
-      "🎯 BALL - Bouncer! Matha bachao! 😅",
-      "💎 BALL - Perfect Ball! RANA-X VIP Ball! 👑"
-    ];
+    let balls = ["⚪ BALL - DOT BALL! Kono run nai! 😴","🏏 BALL - 1 RUN! Single niye strike change! 🏃","🏏 BALL - 2 RUN! Valo running! 🔥","🏏 BALL - 3 RUN! Super running! 💪","💥 BALL - FOUR! 4 RUN! Chokka! 🎉","🔥🔥 BALL - SIX! 6 RUN! Bishal chokka! 🚀","😱 BALL - OUT! WICKET GONE! Bowled! 🎯","⚡ BALL - WIDE BALL! Extra run! 😂","😎 BALL - NO BALL + FREE HIT! Moja! 🎁","👑 BALL - Yorker! Batsman beche gelo! 🛡️","🎯 BALL - Bouncer! Matha bachao! 😅","💎 BALL - Perfect Ball! RANA-X VIP Ball! 👑"];
     let pick = balls[Math.floor(Math.random()*balls.length)];
-    await sock.sendMessage(from, smallBox(sender, senderThumb, `🏏 RANA-X BALL GAME 🏏\n\n${pick}\n\nAbar khelte .ball likho!\n👑 ${BOT_NAME}`), {quoted:m});
-    return
+    await sock.sendMessage(from, smallBox(sender, senderThumb, `🏏 RANA-X BALL GAME 🏏\n\n${pick}\n\nAbar khelte .ball likho!\n👑 ${BOT_NAME}`), {quoted:m}); return
   }
-  if(cmd==='ballscore' || cmd==='score'){
-    let r1 = Math.floor(Math.random()*180)+120, w1 = Math.floor(Math.random()*8)+1, r2 = Math.floor(Math.random()*170)+100;
-    await sendV(`🏏 LIVE SCORE - RANA-X\n\n🇧🇩 BAN: ${r1}/${w1} (20 Ov)\n🇮🇳 IND: ${r2}/5 (18.2 Ov)\n\nAbar dekhte .ballscore likho!`);
-    return
-  }
+  if(cmd==='ballscore' || cmd==='score'){ let r1 = Math.floor(Math.random()*180)+120, w1 = Math.floor(Math.random()*8)+1, r2 = Math.floor(Math.random()*170)+100; await sendV(`🏏 LIVE SCORE - RANA-X\n\n🇧🇩 BAN: ${r1}/${w1} (20 Ov)\n🇮🇳 IND: ${r2}/5 (18.2 Ov)\n\nAbar dekhte .ballscore likho!`); return }
   if(cmd==='ping' || cmd==='pong' || cmd==='speed'){ let fp = 1000 + Math.floor(Math.random()*500); let up = Math.floor(process.uptime()); let dd = Math.floor(up/86400), hh = Math.floor((up%86400)/3600), mm = Math.floor((up%3600)/60); await sock.sendMessage(from, smallBox(sender, senderThumb, `🍁 Pong! ✅\n⚡ ${fp} ms ▬▬▬▬▬▬\n⏱️ ${dd}d ${hh}h ${mm}m • 🗄️ 528 MB`), {quoted:m}); return }
   if(cmd==='menu' || cmd==='allmenu' || cmd==='commands' || cmd==='list'){ await sendMenuWithChannel(sock, from, m, senderThumb, sender); return }
   if(cmd==='channel' || cmd==='channelmenu' || cmd==='channellink' || cmd==='viewchannel' || cmd==='joinchannel' || cmd==='follow'){ await sendChannelView(sock,from,m,senderThumb); return }
