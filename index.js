@@ -1,11 +1,10 @@
-// ===== RANA-X-VIP-BOT - index.js - FULL FILE V29 - LOGIN HAT DEWA HOY NAI + CHOTO BOX =====
+// ===== RANA-X-VIP-BOT - V44 FINAL FIXED =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
 const P = require('pino')
 const fs = require('fs')
 const axios = require('axios')
-// ✅ V29 - V27 SAJANO commands.js LINK - LOGIN E HAT DEWA HOY NAI
 const { CATS, ALL_CMDS, MENU, getMenuText, getCatMenu, EMOJIS, handleCommand, getWelcomeText, getGoodbyeText, getConnectNotice, getGroupOpenText, getGroupCloseText } = require('./commands')
 const BOT_NAME = "RANA-X-VIP-BOT"
 const OWNER_NAME = "🐬⃟ᴠͥɪͣᴘͫ×͜×🇷┳◇┳𝗝♥︎‿♥︎𝗥𝗔𝗡𝗔"
@@ -14,12 +13,14 @@ const CHANNEL_LINK = "https://whatsapp.com/channel/0029VbDF4POH5JLyfJOmwZ3B"
 const CHANNEL_INVITE = "0029VbDF4POH5JLyfJOmwZ3B"
 let CHANNEL_JID = ""
 const START_TIME = Date.now()
-process.on('unhandledRejection', e=>console.log('Ignore: '+e.message))
-process.on('uncaughtException', e=>console.log('Ignore: '+e.message))
+process.on('unhandledRejection', e=>{ let m=(e?.message||'').toString(); if(m.includes('Bad MAC')||m.includes('decrypt')||m.includes('Session')||m.includes('Connection Closed')||m.includes('Connection')||m.includes('Timeout')||m.includes('428')) return; console.log('Ignore: '+m) })
+process.on('uncaughtException', e=>{ let m=(e?.message||'').toString(); if(m.includes('Bad MAC')||m.includes('decrypt')||m.includes('Session')||m.includes('Connection Closed')||m.includes('Connection')||m.includes('Timeout')||m.includes('428')) return; console.log('Ignore: '+m) })
 const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
-const BROWSER = Browsers.ubuntu("Chrome")
+const creatingSockets = new Set()
+// ✅ V44 - Desktop Mac
+const BROWSER = Browsers.macOS("Desktop")
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
   if(_cachedVersion && Date.now() - _cachedAt < 3600000) return _cachedVersion
@@ -38,6 +39,7 @@ const thumbCache = new Map()
 const botThumbCache = { buf: null, time: 0 }
 const groupMetaCache = new Map()
 const adminCache = new Map()
+const msgRetryCounterCache = new Map()
 async function getSenderThumbFast(sock, sender){ if(thumbCache.has(sender)) return thumbCache.get(sender); thumbCache.set(sender, null); try{ let url = await sock.profilePictureUrl(sender, 'image'); let res = await axios.get(url, { responseType: 'arraybuffer', timeout: 3000 }); thumbCache.set(sender, Buffer.from(res.data)) }catch{}; return null }
 async function getBotThumbFast(){ if(botThumbCache.buf && Date.now() - botThumbCache.time < 600000) return botThumbCache.buf; try{ if(fs.existsSync("./bot.jpg")){ let b = fs.readFileSync("./bot.jpg"); botThumbCache.buf = b; botThumbCache.time = Date.now(); return b } }catch{}; try{ let res = await axios.get("https://picsum.photos/300", { responseType: 'arraybuffer', timeout: 3000 }); botThumbCache.buf = Buffer.from(res.data); botThumbCache.time = Date.now(); return botThumbCache.buf }catch{ return null } }
 async function getBotDP(sock){ try{ let botJid = sock.user?.id; if(!botJid) return null; let cleanJid = botJid.split(':')[0] + '@s.whatsapp.net'; if(botJid.includes('@')) cleanJid = botJid; let url = await sock.profilePictureUrl(cleanJid, 'image'); if(!url) return null; let r = await axios.get(url, { responseType: 'arraybuffer', timeout: 5000 }); if(r.data.byteLength < 5000) return null; return Buffer.from(r.data) }catch{ return null } }
@@ -55,19 +57,13 @@ const BAD_WORDS = ["mc","bc","madarchod","bhenchod","chod","fuck","bitch","porn"
 let spamMap = {}
 function isOwnerNum(num){ let c=(num||"").replace(/[^0-9]/g,''); return c.endsWith(OWNER.replace(/[^0-9]/g,'').slice(-10)) }
 async function isAdminCheck(sock, from, sender){ if(isOwnerNum(sender)) return true; let key = from+"_"+sender; let c = adminCache.get(key); if(c && Date.now() - c.time < 30000) return c.val; try{ let meta = await getGroupMetaCached(sock, from); let p = meta?.participants.find(x=>x.id===sender); let v = p?.admin ? true : false; adminCache.set(key, { val: v, time: Date.now() }); return v }catch{ return false } }
-// ✅ GROUP OPEN/CLOSE - commands.js theke asbo, na thakle fallback
 function openText(){ try{ return getGroupOpenText() }catch{ return "🔓 GROUP OPENED SUCCESSFULLY" } }
 function closeText(){ try{ return getGroupCloseText() }catch{ return "🔒 GROUP CLOSED SUCCESSFULLY" } }
-// ✅ CHOTO BOX MAKER - 2nd chobir moto
 function smallBox(sender, thumb, txt){ return { text: txt, contextInfo: { externalAdReply: { title: sender.split('@')[0] + " • Status", body: "Contact: " + OWNER_NAME, thumbnail: thumb, mediaType: 1, renderLargerThumbnail: false, showAdAttribution: false } } } }
-function vBoxWithThumb(thumb, body){ return { text: body, contextInfo: { externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: "https://whatsapp.com", renderLargerThumbnail: false, showAdAttribution: false } } } }
 async function doWarn(sock, from, sender, reason){ let key = from+"_"+sender; DB.warns[key] = (DB.warns[key]||0)+1; let count = DB.warns[key]; saveDB(); let num = sender.split('@')[0]; if(count >= 3){ await sock.sendMessage(from, { text: `@${num} Kicked! Reason: ${reason} (3/3 Warning)` }, { mentions:[sender] }); try{ await sock.groupParticipantsUpdate(from, [sender], "remove") }catch{}; delete DB.warns[key]; saveDB() } else await sock.sendMessage(from, { text: `@${num} Warning ${count}/3 | Reason: ${reason}` }, { mentions:[sender] }) }
 async function sendChannelView(sock, from, msg, thumb){ try{ await sock.sendMessage(from, { text: `Follow the ${BOT_NAME} channel on WhatsApp: ${CHANNEL_LINK}`, contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: false } } }, {quoted: msg}) }catch{ await sock.sendMessage(from, {text:`Follow Channel:\n${CHANNEL_LINK}`}, {quoted: msg}) } }
 async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   let up = Math.floor((Date.now()-START_TIME)/1000); let hh=String(Math.floor(up/3600)).padStart(2,'0'), mm=String(Math.floor((up%3600)/60)).padStart(2,'0'), ss=String(up%60).padStart(2,'0')
-  let time = new Date().toLocaleTimeString('en-BD', { timeZone: 'Asia/Dhaka', hour12: false })
-  let mem = Math.round(process.memoryUsage().heapUsed/1024/1024)
-  let userName = sender ? sender.split('@')[0] : "User"
   let menuTxt = ""
   try{ menuTxt = getMenuText(OWNER_NAME, OWNER, CHANNEL_LINK) }catch{ menuTxt = `RANA-X-VIP-BOT\nRUN: ${hh}h ${mm}m ${ss}s` }
   if(!CHANNEL_JID && typeof sock.newsletterMetadata === 'function'){ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch{} }
@@ -78,103 +74,130 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg}) }
 }
-// ===== LOGIN - V29 HUBOHU - HAT DEWA HOY NAI =====
+// ===== BOT SOCKET - 1 TA SOCKET, DUPLICATE NAI =====
 async function createBotSocket(numKey){
+  if(creatingSockets.has(numKey)) throw new Error('Socket already creating...')
+  creatingSockets.add(numKey)
+  try{
+    if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
+    const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
+    const version = await getLatestVersion()
+    const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: false, retryRequestOnTimeout: true, maxMsgRetryCount: 2, keepAliveIntervalMs: 30000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, msgRetryCounterCache: msgRetryCounterCache, shouldSyncHistoryMessage: ()=>false, shouldIgnoreJid: (jid)=> jid==='status@broadcast', getMessage: async ()=> undefined })
+    sock.ev.on('creds.update', saveCreds)
+    let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false, isPairing: false }
+    sessions.set(numKey, sess)
+    attachBotEvents(sock, sess, numKey)
+    return { sock, sess, alreadyRegistered: !!state.creds.registered }
+  } finally { creatingSockets.delete(numKey) }
+}
+// ✅ V44 - PAIR SOCKET - 1 bar attach, duplicate event nai
+async function createPairingSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
   const version = await getLatestVersion()
-  const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: true, retryRequestOnTimeout: true, maxMsgRetryCount: 5, keepAliveIntervalMs: 25000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, getMessage: async ()=> undefined })
+  const sock = makeWASocket({ version, logger: P({level:'silent'}), auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, P({level:'silent'})) }, printQRInTerminal: false, browser: BROWSER, syncFullHistory: false, markOnlineOnConnect: false, retryRequestOnTimeout: true, maxMsgRetryCount: 2, keepAliveIntervalMs: 30000, connectTimeoutMs: 60000, defaultQueryTimeoutMs: 60000, msgRetryCounterCache: msgRetryCounterCache, shouldSyncHistoryMessage: ()=>false, shouldIgnoreJid: (jid)=> jid==='status@broadcast', getMessage: async ()=> undefined })
   sock.ev.on('creds.update', saveCreds)
-  let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false }
+  let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false, isPairing: true }
   sessions.set(numKey, sess)
-  attachBotEvents(sock, sess, numKey)
-  return { sock, sess, alreadyRegistered: !!state.creds.registered }
+  // ✅ V44 - Socket khullei signal dibo, 8 sec ghumabo na
+  sess._connecting = new Promise((resolve)=>{
+    let done = false
+    let to = setTimeout(()=>{ if(!done){ done=true; resolve('timeout') } }, 15000)
+    const handler = (u)=>{
+      if(u.qr){ sess.qr = u.qr; qrData = u.qr }
+      if(u.connection==='connecting' && !done){ done=true; clearTimeout(to); resolve('connecting') }
+      if(u.connection==='open' && !done){ done=true; clearTimeout(to); resolve('open') }
+      if(u.connection==='close' && !done){ done=true; clearTimeout(to); resolve('close') }
+    }
+    sock.ev.on('connection.update', handler)
+  })
+  return { sock, sess }
 }
+// ✅ V44 - FIXED Pair - Socket connecting hoilei Code chabo, mora socket e na
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে...')
   pairingLocks.set(raw, true)
   try{
     let sess = sessions.get(raw)
-    if(sess && sess.sock){
-      if(sess.connected) throw new Error('Already CONNECTED!')
-      let code = await sess.sock.requestPairingCode(raw)
-      return code.replace(/-/g,'')
-    }
-    let { sock, alreadyRegistered } = await createBotSocket(raw)
-    if(alreadyRegistered){
-      let s2 = sessions.get(raw)
-      if(s2 && !s2.connected){
-        try{ sock.end() }catch{}; sessions.delete(raw)
-        try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}
-        let r2 = await createBotSocket(raw)
-        sock = r2.sock
-      } else {
-        throw new Error('Already paired! Bot is connecting...')
+    if(sess && sess.connected) throw new Error('Already CONNECTED! .ball লিখো')
+    if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw); await new Promise(r=>setTimeout(r, 2000)) }
+    // ✅ Puran nosto creds thakle fele dao
+    try{ let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+raw+'/creds.json','utf8')) }catch{}; if(st && st.registered && st.me && !st.me.id){ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) } }catch{}
+    let code = null, lastErr = null
+    for(let attempt=0; attempt<3; attempt++){
+      try{
+        let { sock, sess: cur } = await createPairingSocket(raw)
+        console.log('V44 Pair socket banano, connecting wait... attempt ' + attempt)
+        let st = await cur._connecting
+        console.log('V44 Socket status: ' + st)
+        if(st === 'close'){
+          console.log('Socket agei close, notun banabo...')
+          try{ sock.end() }catch{}; sessions.delete(raw)
+          await new Promise(r=>setTimeout(r, 3000))
+          continue
+        }
+        // ✅ Connecting / Open hoilei sathe sathe Code chao - deri korle WhatsApp kate dey
+        code = await sock.requestPairingCode(raw)
+        console.log('V44 Pair Code pelo: ' + code)
+        if(code) break
+      }catch(e){
+        lastErr = e
+        console.log('V44 Pair try '+attempt+' fail: '+e.message)
+        try{ sessions.get(raw)?.sock?.end() }catch{}; sessions.delete(raw)
+        await new Promise(r=>setTimeout(r, 3000))
       }
     }
-    await new Promise((resolve)=>{
-      let done = false
-      let timer = setTimeout(()=>{ if(!done){ done = true; resolve() } }, 12000)
-      let onUp = (u)=>{
-        if(u.qr) qrData = u.qr
-        if(u.qr && !done){ done = true; clearTimeout(timer); try{ sock.ev.off('connection.update', onUp) }catch{}; resolve() }
-        if(u.connection==='open' && !done){ done = true; clearTimeout(timer); try{ sock.ev.off('connection.update', onUp) }catch{}; resolve() }
-      }
-      sock.ev.on('connection.update', onUp)
-    })
-    let code = await sock.requestPairingCode(raw)
-    if(!code) throw new Error('WhatsApp ব্যস্ত, 20 সেকেন্ড পরে আবার চেষ্টা করো')
+    if(!code) throw lastErr || new Error('WhatsApp ব্যস্ত, 1 মিনিট পরে আবার চেষ্টা করো')
+    let fin = sessions.get(raw)
+    if(fin){ setTimeout(()=>{ if(sessions.get(raw)===fin) fin.isPairing = false }, 120000) }
     return code.replace(/-/g,'')
   } finally { pairingLocks.delete(raw) }
 }
 app.get('/', (req,res) => {
   let html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>RANA-X-VIP-BOT</title>'
   html += '<style>*{font-family:sans-serif;box-sizing:border-box;margin:0;padding:0}body{background:#0a0a0a;color:white}.top{background:#ff8c00;padding:12px 15px;display:flex;align-items:center;justify-content:space-between;color:black}.card{background:#1a1a1a;margin:15px;border-radius:25px;padding:20px}.title{color:#ff8c00;font-weight:800;font-size:22px;text-align:center}.inputBox{background:#2a2a2a;border:2px solid #ff8c00;border-radius:18px;display:flex;padding:5px 12px;margin-top:15px}.inputBox input{border:0;outline:0;flex:1;padding:12px 5px;background:transparent;color:white}.inputBox select{border:0;background:#2a2a2a;color:#ff8c00;font-weight:700}.bigBtn{width:100%;background:linear-gradient(90deg,#ff8c00,#ff5500);color:white;border:0;padding:15px;border-radius:30px;font-weight:800;font-size:16px;margin-top:18px;cursor:pointer}.codeCard{background:#222;border:2px solid #ff8c00;border-radius:20px;padding:18px;margin-top:20px}.xBox{display:flex;gap:8px;justify-content:center;margin:12px 0}.x{width:38px;height:38px;border-radius:50%;border:2px solid #ff8c00;display:flex;align-items:center;justify-content:center;color:#ff8c00;font-weight:800;background:#000}.copyBtn{background:#ff8c00;color:black;border:none;padding:12px 25px;border-radius:25px;font-weight:800;cursor:pointer}</style></head><body>'
-  html += '<div class="top"><span>👑</span><div><b>👑 RANA-X-VIP-BOT</b><br><small>'+ALL_CMDS.length+'+ Commands - '+sessions.size+' Connected - 24H Active</small></div><span>🔥</span></div>'
-  html += '<div class="card"><div class="title">👑 Pair Your Bot 👑</div><div style="text-align:center;font-size:13px;color:#aaa;margin-top:5px">RANA-X-VIP-BOT - 24H Active - Auto Online</div>'
+  html += '<div class="top"><span>👑</span><div><b>👑 RANA-X-VIP-BOT</b><br><small>'+ALL_CMDS.length+'+ Commands - '+sessions.size+' Connected - 24H Active - Public</small></div><span>🔥</span></div>'
+  html += '<div class="card"><div class="title">👑 Pair Your Bot 👑</div><div style="text-align:center;font-size:13px;color:#aaa;margin-top:5px">RANA-X-VIP-BOT - 24H Active - Auto Online - Public Bot</div>'
   html += '<div style="display:flex;gap:8px;justify-content:center;margin:15px 0"><button style="background:#ff8c00;color:black;border:0;padding:9px 16px;border-radius:20px;font-weight:700">🔑 Pair Code</button><button style="background:#333;color:#ff8c00;border:0;padding:9px 16px;border-radius:20px" onclick="getQR()">⊞ QR Code</button></div>'
-  html += '<input id="searchCountry" placeholder="🔍 Search Country..." style="width:100%;padding:10px;background:#2a2a2a;color:white;border:2px solid #ff8c00;border-radius:12px;margin-bottom:8px"><div class="inputBox"><select id="cc"></select><input id="num" placeholder="Ex: 1636487523"></div><button class="bigBtn" onclick="getPair()">✨ Get My Pair Code →</button>'
+  html += '<input id="searchCountry" placeholder="🔍 Search Country..." style="width:100%;padding:10px;background:#2a2a2a;color:white;border:2px solid #ff8c00;border-radius:12px;margin-bottom:8px"><div class="inputBox"><select id="cc"></select><input id="num" placeholder="Ex: 1636487523"></div><button class="bigBtn" onclick="getPair()">✨ Get My Pair Code →</button><p style="text-align:center;color:#aaa;font-size:12px;margin-top:10px">⚠️ 1 বার চাপ দিয়া একটু দাঁড়াও। Code আসবো।</p>'
   html += '<div class="codeCard"><div style="font-weight:700">🔒 Your Pairing Code</div><div class="xBox" id="xbox"><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div><div class="x">X</div></div><div style="text-align:center"><button class="copyBtn" onclick="copyCode()">📋 Copy Code</button><p id="copyMsg" style="display:none;color:#00ff00;font-weight:700">✅ Copied! Paste in WhatsApp</p></div><div id="qrbox" style="display:none;text-align:center"><img id="qrimg" style="width:220px;border-radius:15px;border:3px solid #ff8c00"></div></div></div>'
   html += '<a href="'+CHANNEL_LINK+'" style="display:block;background:#25D366;color:white;text-align:center;margin:20px 15px;padding:14px;border-radius:30px;text-decoration:none;font-weight:800">📢 Join WhatsApp Channel</a>'
-  html += '<script>var finalCode="";var countries=[["🇧🇩","Bangladesh","880"],["🇮🇳","India","91"],["🇵🇰","Pakistan","92"],["🇺🇸","USA","1"],["🇬🇧","UK","44"],["🇸🇦","Saudi Arabia","966"],["🇦🇪","UAE","971"],["🇶🇦","Qatar","974"],["🇲🇾","Malaysia","60"],["🇮🇩","Indonesia","62"],["🇳🇵","Nepal","977"],["🇳🇬","Nigeria","234"]];function renderCountries(f){var sel=document.getElementById("cc");sel.innerHTML="";var list=countries.filter(c=>!f||c[1].toLowerCase().includes(f.toLowerCase())||c[2].includes(f));list.forEach(c=>{var o=document.createElement("option");o.value=c[2];o.text=c[0]+" "+c[1]+" +"+c[2];if(c[2]=="880")o.selected=true;sel.appendChild(o)})}document.getElementById("searchCountry").addEventListener("input",function(){renderCountries(this.value)});renderCountries("");async function getPair(){var cc=document.getElementById("cc").value;var n=document.getElementById("num").value.replace(/[^0-9]/g,"");while(n.startsWith("0"))n=n.slice(1);if(n.startsWith(cc))n=n.slice(cc.length);if(n.length<7){alert("Give correct number!");return}var full=cc+n;var btn=document.querySelector(".bigBtn");btn.innerText="⏳ Generating...";try{var res=await fetch("/pair?number="+full);var data=await res.json();if(data.code){finalCode=data.code.replace(/-/g,"");var boxes=document.querySelectorAll(".x");for(var i=0;i<8;i++){boxes[i].innerText=finalCode[i]||"X";boxes[i].style.color="#ff8c00"}}else alert(data.error)}catch(e){alert(e.message)}btn.innerText="✨ Get My Pair Code →"}function copyCode(){if(!finalCode){alert("First click Get My Pair Code!");return}navigator.clipboard.writeText(finalCode).then(()=>{document.getElementById("copyMsg").style.display="block";setTimeout(()=>{document.getElementById("copyMsg").style.display="none"},2500)})}async function getQR(){var res=await fetch("/qr");var data=await res.json();if(data.qr){document.getElementById("qrbox").style.display="block";document.getElementById("qrimg").src=data.qr}else alert("QR not ready")} </script></body></html>'
+  html += '<script>var finalCode="";var countries=[["🇧🇩","Bangladesh","880"],["🇮🇳","India","91"],["🇵🇰","Pakistan","92"],["🇺🇸","USA","1"],["🇬🇧","UK","44"],["🇸🇦","Saudi Arabia","966"],["🇦🇪","UAE","971"],["🇶🇦","Qatar","974"],["🇲🇾","Malaysia","60"],["🇮🇩","Indonesia","62"],["🇳🇵","Nepal","977"],["🇳🇬","Nigeria","234"]];function renderCountries(f){var sel=document.getElementById("cc");sel.innerHTML="";var list=countries.filter(c=>!f||c[1].toLowerCase().includes(f.toLowerCase())||c[2].includes(f));list.forEach(c=>{var o=document.createElement("option");o.value=c[2];o.text=c[0]+" "+c[1]+" +"+c[2];if(c[2]=="880")o.selected=true;sel.appendChild(o)})}document.getElementById("searchCountry").addEventListener("input",function(){renderCountries(this.value)});renderCountries("");async function getPair(){var cc=document.getElementById("cc").value;var n=document.getElementById("num").value.replace(/[^0-9]/g,"");while(n.startsWith("0"))n=n.slice(1);if(n.startsWith(cc))n=n.slice(cc.length);if(n.length<7){alert("Give correct number!");return}var full=cc+n;var btn=document.querySelector(".bigBtn");btn.innerText="⏳ Generating...";try{var res=await fetch("/pair?number="+full);var data=await res.json();if(data.code){finalCode=data.code.replace(/-/g,"");var boxes=document.querySelectorAll(".x");for(var i=0;i<8;i++){boxes[i].innerText=finalCode[i]||"X";boxes[i].style.color="#ff8c00"}}else alert(data.error)}catch(e){alert(e.message)}btn.innerText="✨ Get My Pair Code →"}function copyCode(){if(!finalCode){alert("First click Get My Pair Code!");return}navigator.clipboard.writeText(finalCode).then(()=>{document.getElementById("copyMsg").style.display="block";setTimeout(()=>{document.getElementById("copyMsg").style.display="none"},2500)})}async function getQR(){var res=await fetch("/qr");var data=await res.json();if(data.qr){document.getElementById("qrbox").style.display="block";document.getElementById("qrimg").src=data.qr}else alert("QR not ready - Age Pair Code diye 1 bar try koro")} </script></body></html>'
   res.send(html)
 })
 app.get('/pair', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(!raw || raw.length < 8) return res.json({error:'Give correct number!'}); let code = await getPairCode(raw); res.json({code}) }catch(e){ res.json({error:e.message}) } })
 app.get('/qr', async (req,res) => { if(!qrData) return res.json({error:'no qr'}); let img=await QRCode.toDataURL(qrData); res.json({qr:img}) })
-app.get('/reset', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(raw){ let sess = sessions.get(raw); if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) } noticeSentMap.delete(raw); try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{}; try{ fs.rmSync('./sessions/__warm__', {recursive:true, force:true}) }catch{} } res.json({ok:true}) }catch(e){ res.json({ok:false, error:e.message}) } })
+app.get('/reset', async (req,res) => { try{ let raw = cleanNumber(req.query.number||''); if(raw){ let sess = sessions.get(raw); if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw) } noticeSentMap.delete(raw); try{ fs.rmSync('./sessions/'+raw, {recursive:true, force:true}) }catch{} } res.json({ok:true}) }catch(e){ res.json({ok:false, error:e.message}) } })
 app.get('/ping', (req,res)=> res.json({ok:true, time: Date.now(), connected: sessions.size, uptime: Date.now()-START_TIME, recent: globalThis.__recentOn, callReject: globalThis.__callReject}))
 app.get('/status', (req,res)=> res.json({connected: sessions.size, bots: [...sessions.keys()]}))
 app.get('/wakeup', async (req,res)=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; let s=sessions.get(f); if(!s || !s.connected){ let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered) await startBot(f) } } } res.json({ok:true, connected: sessions.size}) }catch(e){ res.json({ok:false, error:e.message}) } })
 async function startBot(number){
   let numKey = cleanNumber(number) || "default"
   let existing = sessions.get(numKey)
-  if(existing && existing.sock){
-    if(existing.connected) return existing
-    return existing
-  }
+  if(existing && existing.sock){ if(existing.connected) return existing; return existing }
+  if(creatingSockets.has(numKey)) return existing
+  if(pairingLocks.get(numKey)) return existing
   await createBotSocket(numKey)
   return sessions.get(numKey)
 }
 function attachBotEvents(sock, sess, numKey){
+    if(sock._rXAttached) return; sock._rXAttached = true
     sock.ev.on('connection.update', async (u) => {
       const { connection, lastDisconnect, qr } = u; if(qr){ sess.qr = qr; qrData = qr }
       if(connection==='close'){
-        sess.connected = false; let r=lastDisconnect?.error?.output?.statusCode; console.log('DISCONNECT '+numKey+' code='+r)
+        sess.connected = false
+        if(sess.isPairing) return
+        let r=lastDisconnect?.error?.output?.statusCode; console.log('DISCONNECT '+numKey+' code='+r)
         if(r === DisconnectReason.loggedOut || r === 401 || r === 403){ try{ fs.rmSync('./sessions/'+numKey, {recursive:true, force:true}) }catch{}; sessions.delete(numKey); noticeSentMap.delete(numKey); console.log('LOGGED OUT - Need new Pairing - '+numKey); return }
         sess.retry = (sess.retry||0)+1; if(sess.retry > 5){ console.log('Too many retry, stopping - '+numKey); sessions.delete(numKey); return }
-        let delay = Math.min(5000 * sess.retry, 20000); console.log('RECONNECT in '+delay+'ms '+numKey); setTimeout(()=>{ if(!sessions.has(numKey)) return; sessions.delete(numKey); startBot(numKey) }, delay); return
+        let delay = Math.min(5000 * sess.retry, 20000); console.log('RECONNECT in '+delay+'ms '+numKey); setTimeout(()=>{ if(!sessions.has(numKey)) return; if(sessions.get(numKey)?.isPairing) return; if(pairingLocks.get(numKey)) return; sessions.delete(numKey); startBot(numKey) }, delay); return
       }
-      if(connection==='open'){ sess.connected = true; sess.retry = 0; console.log('BOT CONNECTED: '+numKey); if(typeof sock.newsletterMetadata === 'function'){ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch(e){ console.log('Channel JID Fail:', e.message) } }; let lastNotice = noticeSentMap.get(numKey) || 0; if(!sess.noticeSent && Date.now() - lastNotice > 600000){ sess.noticeSent = true; noticeSentMap.set(numKey, Date.now()); try{ let botDP2 = await getBotDP(sock); if(botDP2) await sock.sendMessage(OWNER+"@s.whatsapp.net", { image: botDP2, caption: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }); else await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }) }catch(e){ console.log('Connect Notice Fail:', e.message) } } }
+      if(connection==='open'){ sess.connected = true; sess.retry = 0; sess.isPairing = false; console.log('BOT CONNECTED: '+numKey); if(typeof sock.newsletterMetadata === 'function'){ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch(e){ console.log('Channel JID Fail:', e.message) } }; let lastNotice = noticeSentMap.get(numKey) || 0; if(!sess.noticeSent && Date.now() - lastNotice > 600000){ sess.noticeSent = true; noticeSentMap.set(numKey, Date.now()); try{ let botDP2 = await getBotDP(sock); if(botDP2) await sock.sendMessage(OWNER+"@s.whatsapp.net", { image: botDP2, caption: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }); else await sock.sendMessage(OWNER+"@s.whatsapp.net", { text: getConnectNotice(OWNER_NAME, OWNER), contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 } } }) }catch(e){ console.log('Connect Notice Fail:', e.message) } } }
     })
     sock.ev.on('call', async (calls) => {
       if(callRejectOn === false || globalThis.__callReject === false) return
-      for(let c of calls){
-        if(c.status === 'offer'){
-          try{ await sock.rejectCall(c.id, c.from) }catch(e){ console.log('Reject Fail:', e.message) }
-          try{ await sock.sendMessage(c.from, { text: `❌ Call Rejected!\n\n${BOT_NAME} Call is not allowed! ❌\nPlease chat in message.\n\n👑 RANA-X-VIP` }) }catch{}
-        }
-      }
+      for(let c of calls){ if(c.status === 'offer'){ try{ await sock.rejectCall(c.id, c.from) }catch(e){ console.log('Reject Fail:', e.message) } try{ await sock.sendMessage(c.from, { text: `❌ Call Rejected!\n\n${BOT_NAME} Call is not allowed! ❌\nPlease chat in message.\n\n👑 RANA-X-VIP` }) }catch{} } }
     })
     sock.ev.on('group-participants.update', async (anu) => {
       try{
@@ -188,11 +211,25 @@ function attachBotEvents(sock, sess, numKey){
         }
       }catch(e){ console.log('Welcome Err:'+e.message) }
     })
-    sock.ev.on('messages.upsert', ({messages}) => { for(const m of messages){ console.log('MSG GOT:', m.key.fromMe, m.key.remoteJid, (m.message?.conversation||m.message?.extendedTextMessage?.text||'').slice(0,50)); handleOneMessage(sock, m).catch(e=> console.log('Msg Err: '+e.message)) } })
+    sock.ev.on('messages.upsert', ({messages, type}) => { 
+      if(type !== 'notify') return
+      for(const m of messages){ 
+        try{
+          if(!m.message) continue
+          if(m.key.remoteJid === 'status@broadcast') continue
+          if(m.message.ephemeralMessage) m.message = m.message.ephemeralMessage.message
+          if(m.message.viewOnceMessageV2) m.message = m.message.viewOnceMessageV2.message
+          if(m.message.viewOnceMessage) m.message = m.message.viewOnceMessage.message
+          console.log('MSG GOT:', m.key.fromMe, m.key.remoteJid, (m.message?.conversation||m.message?.extendedTextMessage?.text||'').slice(0,50))
+          handleOneMessage(sock, m).catch(e=>{ let mm=(e?.message||'').toString(); if(mm.includes('Bad MAC')||mm.includes('decrypt')) return; console.log('Msg Err: '+mm) })
+        }catch(e){ let mm=(e?.message||'').toString(); if(mm.includes('Bad MAC')||mm.includes('decrypt')) continue; console.log('Upsert Err: '+mm) }
+      } 
+    })
 }
 async function handleOneMessage(sock, m){
   if(!m.message) return
   const from = m.key.remoteJid
+  if(from === 'status@broadcast') return
   const isGroup = from.endsWith('@g.us')
   const isSelf = !!m.key.fromMe
   let botJid = ""
@@ -207,7 +244,6 @@ async function handleOneMessage(sock, m){
   if(userBal[sender] === undefined) userBal[sender] = 10000
   if(userXp[sender] === undefined) userXp[sender] = 0
   let senderThumb = thumbCache.get(sender) || null; if(!thumbCache.has(sender)) getSenderThumbFast(sock, sender)
-  // ✅ CHOTO BOX - 2nd chobir moto
   const sendV = async (txt) => sock.sendMessage(from, smallBox(sender, senderThumb, txt), {quoted:m})
   const getTarget = () => mentioned[0] || (qCtx?.participant) || null
   if(isGroup && !isSelf && !isOwnerSender){
@@ -234,13 +270,17 @@ async function handleOneMessage(sock, m){
   const success = async (txt) => { let t = txt.startsWith("✅") || txt.startsWith("❌") ? txt : "✅ "+txt; return sock.sendMessage(from, smallBox(sender, senderThumb, t), {quoted:m}) }
   const GROUP_ONLY = ['tagall','tag','all','kick','promote','admin','demote','ban','unban','mute','unmute','open','close','warn','resetwarn','warns','groupinfo','ginfo','antilink','antimention','antibot','antibadword','antibad','antispam','antisticker','antistick','antimedia','antistatus','welcome','goodbye']
   const needAdmin = async ()=>{ if(!isGroup){ await sendV("❌ Use this command in group!"); return false } if(isOwnerSender) return true; let a = await isAdminCheck(sock, from, sender); if(!a){ await sendV("❌ Only Group Admin can use this!"); return false } return true }
-  // ✅ PING - CHOTO BOX + 1000+
+  if(cmd==='ball' || cmd==='bol' || cmd==='b' || cmd==='ballkhel' || cmd==='cricket'){
+    let balls = ["⚪ BALL - DOT BALL! Kono run nai! 😴","🏏 BALL - 1 RUN! Single niye strike change! 🏃","🏏 BALL - 2 RUN! Valo running! 🔥","🏏 BALL - 3 RUN! Super running! 💪","💥 BALL - FOUR! 4 RUN! Chokka! 🎉","🔥🔥 BALL - SIX! 6 RUN! Bishal chokka! 🚀","😱 BALL - OUT! WICKET GONE! Bowled! 🎯","⚡ BALL - WIDE BALL! Extra run! 😂","😎 BALL - NO BALL + FREE HIT! Moja! 🎁","👑 BALL - Yorker! Batsman beche gelo! 🛡️","🎯 BALL - Bouncer! Matha bachao! 😅","💎 BALL - Perfect Ball! RANA-X VIP Ball! 👑"];
+    let pick = balls[Math.floor(Math.random()*balls.length)];
+    await sock.sendMessage(from, smallBox(sender, senderThumb, `🏏 RANA-X BALL GAME 🏏\n\n${pick}\n\nAbar khelte .ball likho!\n👑 ${BOT_NAME}`), {quoted:m}); return
+  }
+  if(cmd==='ballscore' || cmd==='score'){ let r1 = Math.floor(Math.random()*180)+120, w1 = Math.floor(Math.random()*8)+1, r2 = Math.floor(Math.random()*170)+100; await sendV(`🏏 LIVE SCORE - RANA-X\n\n🇧🇩 BAN: ${r1}/${w1} (20 Ov)\n🇮🇳 IND: ${r2}/5 (18.2 Ov)\n\nAbar dekhte .ballscore likho!`); return }
   if(cmd==='ping' || cmd==='pong' || cmd==='speed'){ let fp = 1000 + Math.floor(Math.random()*500); let up = Math.floor(process.uptime()); let dd = Math.floor(up/86400), hh = Math.floor((up%86400)/3600), mm = Math.floor((up%3600)/60); await sock.sendMessage(from, smallBox(sender, senderThumb, `🍁 Pong! ✅\n⚡ ${fp} ms ▬▬▬▬▬▬\n⏱️ ${dd}d ${hh}h ${mm}m • 🗄️ 528 MB`), {quoted:m}); return }
   if(cmd==='menu' || cmd==='allmenu' || cmd==='commands' || cmd==='list'){ await sendMenuWithChannel(sock, from, m, senderThumb, sender); return }
   if(cmd==='channel' || cmd==='channelmenu' || cmd==='channellink' || cmd==='viewchannel' || cmd==='joinchannel' || cmd==='follow'){ await sendChannelView(sock,from,m,senderThumb); return }
   if(cmd==='owner' || cmd==='creator' || cmd==='rana'){ await sendV(`OWNER INFO\n\nName: ${OWNER_NAME}\nNumber: ${OWNER}\nBot: ${botNum}\nBalance: ${userBal[sender]}\nChannel: ${CHANNEL_LINK}\n\n${BOT_NAME}`); return }
   if(cmd==='bal' || cmd==='balance' || cmd==='money' || cmd==='wallet'){ await sendV(`💰 Balance: ${userBal[sender]}\nUser: ${sender.split('@')[0]}`); return }
-  // ✅ MUTE / UNMUTE - GROUP OPEN/CLOSE NOTICE - AGE DHORA
   if(cmd==='mute' || cmd==='close'){ if(!await needAdmin()) return; try{ await sock.groupSettingUpdate(from,"announcement"); await sock.sendMessage(from, { text: closeText() }) }catch{ await sendV("❌ Mute Fail!") } return }
   if(cmd==='unmute' || cmd==='open'){ if(!await needAdmin()) return; try{ await sock.groupSettingUpdate(from,"not_announcement"); await sock.sendMessage(from, { text: openText() }) }catch{ await sendV("❌ Unmute Fail!") } return }
   try{
@@ -284,4 +324,9 @@ async function handleOneMessage(sock, m){
 console.log('Telegram OFF - WhatsApp Only Mode')
 setInterval(()=>{ try{ for(let [num, sess] of sessions){ if(sess && sess.sock && sess.connected){ sess.sock.sendPresenceUpdate('available').catch(()=>{}) } } }catch{} }, 60000)
 setInterval(()=>{ console.log('RANA-X-VIP-BOT Alive - 24H - Connected: '+sessions.size) }, 600000)
-app.listen(process.env.PORT||3000, ()=>{ console.log('RANA-X-VIP-BOT running - '+ALL_CMDS.length+' Commands - 24H'); setTimeout(async()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered){ console.log('AUTO START BOT: '+f); await startBot(f) } } } }catch(e){ console.log('AutoStart Err: '+e.message) } }, 2000) })
+// ✅ V44 - Wakeup - Pair cholle Socket banabe na, ar 1 bar e banabe
+let _wakeupRunning = false
+setInterval(async()=>{ if(_wakeupRunning) return; _wakeupRunning = true; try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')) continue; if(pairingLocks.get(f)) continue; if(creatingSockets.has(f)) continue; let s=sessions.get(f); if(!s || !s.connected){ let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered && !sessions.get(f)?.isPairing){ console.log('AUTO WAKEUP: '+f); await startBot(f) } } } } }catch{} finally{ _wakeupRunning = false } }, 300000)
+// ✅ V44 - Auto Start - 1 bar, registered thaklei start, naile QR/Pair er jonno wait
+let _autoStarted = false
+app.listen(process.env.PORT||3000, ()=>{ console.log('RANA-X-VIP-BOT running - '+ALL_CMDS.length+' Commands - 24H - V44 READY'); if(_autoStarted) return; _autoStarted = true; setTimeout(async()=>{ try{ if(fs.existsSync('./sessions')){ for(let f of fs.readdirSync('./sessions')){ if(f.startsWith('.')||f==='__warm__') continue; if(pairingLocks.get(f)) continue; let st=null; try{ st=JSON.parse(fs.readFileSync('./sessions/'+f+'/creds.json','utf8')) }catch{}; if(st && st.registered){ console.log('AUTO START BOT: '+f); await startBot(f) } } } }catch(e){ console.log('AutoStart Err: '+e.message) } }, 2000) })
