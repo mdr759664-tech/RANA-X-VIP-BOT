@@ -1,4 +1,4 @@
-// ===== RANA-X-VIP-BOT - V40 - PAIR SOCKET ALADA - NO RECONNECT DURING PAIR =====
+// ===== RANA-X-VIP-BOT - V41 FINAL - UBUNTU FEROT + PAIR SOCKET ALADA =====
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys')
 const express = require('express')
 const QRCode = require('qrcode')
@@ -19,7 +19,8 @@ const app = express()
 const sessions = new Map()
 const pairingLocks = new Map()
 const creatingSockets = new Set()
-const BROWSER = Browsers.windows("Chrome")
+// ✅ V41 - UBUNTU FEROT - WhatsApp Ubuntu rei chine, Windows e vul korsilam
+const BROWSER = Browsers.ubuntu("Chrome")
 let _cachedVersion = null, _cachedAt = 0
 async function getLatestVersion(){
   if(_cachedVersion && Date.now() - _cachedAt < 3600000) return _cachedVersion
@@ -73,7 +74,7 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
     else await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
   }catch{ await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg}) }
 }
-// ===== BOT SOCKET - NORMAL - Full Events =====
+// ===== BOT SOCKET - NORMAL =====
 async function createBotSocket(numKey){
   if(creatingSockets.has(numKey)) throw new Error('Socket already creating...')
   creatingSockets.add(numKey)
@@ -89,7 +90,7 @@ async function createBotSocket(numKey){
     return { sock, sess, alreadyRegistered: !!state.creds.registered }
   } finally { creatingSockets.delete(numKey) }
 }
-// ✅ V40 - PAIR SOCKET ALADA - Ekhane kono Reconnect / Delete NAI - etai main fix
+// ✅ V41 - PAIR SOCKET ALADA - Reconnect / Delete NAI
 async function createPairingSocket(numKey){
   if(!fs.existsSync('./sessions')) fs.mkdirSync('./sessions', {recursive:true})
   const { state, saveCreds } = await useMultiFileAuthState('./sessions/'+numKey)
@@ -98,14 +99,13 @@ async function createPairingSocket(numKey){
   sock.ev.on('creds.update', saveCreds)
   let sess = { sock, connected: false, qr: null, num: numKey, retry: 0, noticeSent: false, isPairing: true }
   sessions.set(numKey, sess)
-  // ✅ Pair socket e sudhu QR save hobe, Close hole kichu delete / reconnect hobe NA
   sock.ev.on('connection.update', async (u)=>{
     if(u.qr){ sess.qr = u.qr; qrData = u.qr }
     if(u.connection==='open'){ sess.connected = true; sess.isPairing = false; sess.retry = 0; attachBotEvents(sock, sess, numKey) }
   })
   return { sock, sess }
 }
-// ✅ V40 - Pair - Fresh, No Reconnect
+// ✅ V41 - Pair - Ubuntu + Fresh
 async function getPairCode(raw){
   raw = cleanNumber(raw)
   if(pairingLocks.get(raw)) throw new Error('একটু দাঁড়াও, Pair চলতেছে...')
@@ -113,31 +113,18 @@ async function getPairCode(raw){
   try{
     let sess = sessions.get(raw)
     if(sess && sess.connected) throw new Error('Already CONNECTED! .ball লিখো')
-    // Puran socket bondho - kintu folder ekhon delete korbo na, Pair socket nijei handle korbe
     if(sess && sess.sock){ try{ sess.sock.end() }catch{}; sessions.delete(raw); await new Promise(r=>setTimeout(r, 1500)) }
-    // ✅ Pair socket - Reconnect chara
     let { sock } = await createPairingSocket(raw)
-    // ✅ Socket ke WhatsApp er sathe hate 1 sec dao
     await new Promise(r=>setTimeout(r, 1000))
     let code = null, lastErr = null
     for(let i=0;i<2;i++){
-      try{
-        code = await sock.requestPairingCode(raw)
-        if(code) break
-      }catch(e){
-        lastErr = e
-        console.log('Pair try '+i+' fail: '+e.message)
-        await new Promise(r=>setTimeout(r, 2000))
-      }
+      try{ code = await sock.requestPairingCode(raw); if(code) break }catch(e){ lastErr = e; console.log('Pair try '+i+' fail: '+e.message); await new Promise(r=>setTimeout(r, 2000)) }
     }
     if(!code) throw lastErr || new Error('WhatsApp ব্যস্ত, 1 মিনিট পরে আবার চেষ্টা করো')
-    // ✅ Code pawar pore socket 2 min bachbe
     let fin = sessions.get(raw)
     if(fin){ setTimeout(()=>{ if(sessions.get(raw)===fin) fin.isPairing = false }, 120000) }
     return code.replace(/-/g,'')
-  } finally {
-    pairingLocks.delete(raw)
-  }
+  } finally { pairingLocks.delete(raw) }
 }
 app.get('/', (req,res) => {
   let html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>RANA-X-VIP-BOT</title>'
