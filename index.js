@@ -58,11 +58,22 @@ async function isAdminCheck(sock, from, sender){ if(isOwnerNum(sender)) return t
 // ✅ GROUP OPEN/CLOSE - commands.js theke asbo, na thakle fallback
 function openText(){ try{ return getGroupOpenText() }catch{ return "🔓 GROUP OPENED SUCCESSFULLY" } }
 function closeText(){ try{ return getGroupCloseText() }catch{ return "🔒 GROUP CLOSED SUCCESSFULLY" } }
-// ✅ CHOTO BOX MAKER - 2nd chobir moto
-function smallBox(sender, thumb, txt){ return { text: txt, contextInfo: { externalAdReply: { title: sender.split('@')[0] + " • Status", body: "Contact: " + OWNER_NAME, thumbnail: thumb, mediaType: 1, renderLargerThumbnail: false, showAdAttribution: false } } } }
-function vBoxWithThumb(thumb, body){ return { text: body, contextInfo: { externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: "https://whatsapp.com", renderLargerThumbnail: false, showAdAttribution: false } } } }
+// ✅ CHOTO BOX MAKER - FIXED: thumbnail null hole plain text, crash korbe na
+function smallBox(sender, thumb, txt){
+  if(!thumb) return { text: txt }
+  return { text: txt, contextInfo: { externalAdReply: { title: sender.split('@')[0] + " • Status", body: "Contact: " + OWNER_NAME, thumbnail: thumb, mediaType: 1, renderLargerThumbnail: false, showAdAttribution: false } } }
+}
+function vBoxWithThumb(thumb, body){
+  if(!thumb) return { text: body }
+  return { text: body, contextInfo: { externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: "https://whatsapp.com", renderLargerThumbnail: false, showAdAttribution: false } } }
+}
 async function doWarn(sock, from, sender, reason){ let key = from+"_"+sender; DB.warns[key] = (DB.warns[key]||0)+1; let count = DB.warns[key]; saveDB(); let num = sender.split('@')[0]; if(count >= 3){ await sock.sendMessage(from, { text: `@${num} Kicked! Reason: ${reason} (3/3 Warning)` }, { mentions:[sender] }); try{ await sock.groupParticipantsUpdate(from, [sender], "remove") }catch{}; delete DB.warns[key]; saveDB() } else await sock.sendMessage(from, { text: `@${num} Warning ${count}/3 | Reason: ${reason}` }, { mentions:[sender] }) }
-async function sendChannelView(sock, from, msg, thumb){ try{ await sock.sendMessage(from, { text: `Follow the ${BOT_NAME} channel on WhatsApp: ${CHANNEL_LINK}`, contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: false } } }, {quoted: msg}) }catch{ await sock.sendMessage(from, {text:`Follow Channel:\n${CHANNEL_LINK}`}, {quoted: msg}) } }
+async function sendChannelView(sock, from, msg, thumb){
+  try{
+    if(!thumb || !CHANNEL_JID){ await sock.sendMessage(from, {text:`Follow Channel:\n${CHANNEL_LINK}`}, {quoted: msg}); return }
+    await sock.sendMessage(from, { text: `Follow the ${BOT_NAME} channel on WhatsApp: ${CHANNEL_LINK}`, contextInfo: { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: "01636487523 • Status", body: "Contact: "+OWNER_NAME, thumbnail: thumb, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: false } } }, {quoted: msg})
+  }catch{ await sock.sendMessage(from, {text:`Follow Channel:\n${CHANNEL_LINK}`}, {quoted: msg}) }
+}
 async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   let up = Math.floor((Date.now()-START_TIME)/1000); let hh=String(Math.floor(up/3600)).padStart(2,'0'), mm=String(Math.floor((up%3600)/60)).padStart(2,'0'), ss=String(up%60).padStart(2,'0')
   let time = new Date().toLocaleTimeString('en-BD', { timeZone: 'Asia/Dhaka', hour12: false })
@@ -72,11 +83,14 @@ async function sendMenuWithChannel(sock, from, msg, thumb, sender){
   try{ menuTxt = getMenuText(OWNER_NAME, OWNER, CHANNEL_LINK) }catch{ menuTxt = `RANA-X-VIP-BOT\nRUN: ${hh}h ${mm}m ${ss}s` }
   if(!CHANNEL_JID && typeof sock.newsletterMetadata === 'function'){ try{ let meta = await sock.newsletterMetadata('invite', CHANNEL_INVITE); if(meta && meta.id) CHANNEL_JID = meta.id }catch{} }
   let botDP = await getBotDP(sock); if(!botDP) botDP = await getBotThumbFast()
-  let ctxInfo = { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: BOT_NAME, body: "Tap to View Channel 👆", thumbnail: botDP, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: false } }
+  let ctxInfo = null
+  if(botDP && CHANNEL_JID){ ctxInfo = { forwardingScore: 999, isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: CHANNEL_JID, newsletterName: BOT_NAME, serverMessageId: 1 }, externalAdReply: { title: BOT_NAME, body: "Tap to View Channel 👆", thumbnail: botDP, mediaType: 1, sourceUrl: CHANNEL_LINK, renderLargerThumbnail: false, showAdAttribution: false } } }
   try{
-    if(botDP) await sock.sendMessage(from, { image: botDP, caption: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
-    else await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
-  }catch{ await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg}) }
+    if(botDP && ctxInfo) await sock.sendMessage(from, { image: botDP, caption: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
+    else if(botDP) await sock.sendMessage(from, { image: botDP, caption: menuTxt }, {quoted: msg})
+    else if(ctxInfo) await sock.sendMessage(from, { text: menuTxt, contextInfo: ctxInfo }, {quoted: msg})
+    else await sock.sendMessage(from, { text: menuTxt }, {quoted: msg})
+  }catch{ await sock.sendMessage(from, { text: menuTxt }, {quoted: msg}) }
 }
 // ===== LOGIN - V29 HUBOHU - HAT DEWA HOY NAI =====
 async function createBotSocket(numKey){
@@ -207,8 +221,11 @@ async function handleOneMessage(sock, m){
   if(userBal[sender] === undefined) userBal[sender] = 10000
   if(userXp[sender] === undefined) userXp[sender] = 0
   let senderThumb = thumbCache.get(sender) || null; if(!thumbCache.has(sender)) getSenderThumbFast(sock, sender)
-  // ✅ CHOTO BOX - 2nd chobir moto
-  const sendV = async (txt) => sock.sendMessage(from, smallBox(sender, senderThumb, txt), {quoted:m})
+  // ✅ CHOTO BOX - FIXED: fail hole plain text
+  const sendV = async (txt) => {
+    try{ await sock.sendMessage(from, smallBox(sender, senderThumb, txt), {quoted:m}) }
+    catch(e){ await sock.sendMessage(from, { text: String(txt) }, {quoted:m}) }
+  }
   const getTarget = () => mentioned[0] || (qCtx?.participant) || null
   if(isGroup && !isSelf && !isOwnerSender){
     let s = gSet(from); let admin = await isAdminCheck(sock, from, sender)
@@ -231,11 +248,20 @@ async function handleOneMessage(sock, m){
   if(!body.startsWith('.')){ if(body && !isSelf) reactFast(sock, from, m); return }
   const args = body.slice(1).trim().split(/ +/); const cmd=args[0].toLowerCase(); const text = args.slice(1).join(' ')
   reactCommand(sock, from, m)
-  const success = async (txt) => { let t = txt.startsWith("✅") || txt.startsWith("❌") ? txt : "✅ "+txt; return sock.sendMessage(from, smallBox(sender, senderThumb, t), {quoted:m}) }
+  const success = async (txt) => {
+    let t = txt.startsWith("✅") || txt.startsWith("❌") ? txt : "✅ "+txt
+    try{ return sock.sendMessage(from, smallBox(sender, senderThumb, t), {quoted:m}) }
+    catch(e){ return sock.sendMessage(from, { text: String(t) }, {quoted:m}) }
+  }
   const GROUP_ONLY = ['tagall','tag','all','kick','promote','admin','demote','ban','unban','mute','unmute','open','close','warn','resetwarn','warns','groupinfo','ginfo','antilink','antimention','antibot','antibadword','antibad','antispam','antisticker','antistick','antimedia','antistatus','welcome','goodbye']
   const needAdmin = async ()=>{ if(!isGroup){ await sendV("❌ Use this command in group!"); return false } if(isOwnerSender) return true; let a = await isAdminCheck(sock, from, sender); if(!a){ await sendV("❌ Only Group Admin can use this!"); return false } return true }
-  // ✅ PING - CHOTO BOX + 1000+
-  if(cmd==='ping' || cmd==='pong' || cmd==='speed'){ let fp = 1000 + Math.floor(Math.random()*500); let up = Math.floor(process.uptime()); let dd = Math.floor(up/86400), hh = Math.floor((up%86400)/3600), mm = Math.floor((up%3600)/60); await sock.sendMessage(from, smallBox(sender, senderThumb, `🍁 Pong! ✅\n⚡ ${fp} ms ▬▬▬▬▬▬\n⏱️ ${dd}d ${hh}h ${mm}m • 🗄️ 528 MB`), {quoted:m}); return }
+  // ✅ PING - FIXED: smallBox fail hole plain text
+  if(cmd==='ping' || cmd==='pong' || cmd==='speed'){
+    let fp = 1000 + Math.floor(Math.random()*500); let up = Math.floor(process.uptime()); let dd = Math.floor(up/86400), hh = Math.floor((up%86400)/3600), mm = Math.floor((up%3600)/60)
+    let pingTxt = `🍁 Pong! ✅\n⚡ ${fp} ms ▬▬▬▬▬▬\n⏱️ ${dd}d ${hh}h ${mm}m • 🗄️ 528 MB`
+    try{ await sock.sendMessage(from, smallBox(sender, senderThumb, pingTxt), {quoted:m}) }catch{ await sock.sendMessage(from, { text: pingTxt }, {quoted:m}) }
+    return
+  }
   if(cmd==='menu' || cmd==='allmenu' || cmd==='commands' || cmd==='list'){ await sendMenuWithChannel(sock, from, m, senderThumb, sender); return }
   if(cmd==='channel' || cmd==='channelmenu' || cmd==='channellink' || cmd==='viewchannel' || cmd==='joinchannel' || cmd==='follow'){ await sendChannelView(sock,from,m,senderThumb); return }
   if(cmd==='owner' || cmd==='creator' || cmd==='rana'){ await sendV(`OWNER INFO\n\nName: ${OWNER_NAME}\nNumber: ${OWNER}\nBot: ${botNum}\nBalance: ${userBal[sender]}\nChannel: ${CHANNEL_LINK}\n\n${BOT_NAME}`); return }
